@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>渔获记录仪</title>
+  <style>
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161b22;
+      --surface2:  #21262d;
+      --border:    #30363d;
+      --accent:    #1f9cf0;
+      --accent-d:  #1478c0;
+      --green:     #2ea043;
+      --red:       #da3633;
+      --orange:    #d29922;
+      --text:      #e6edf3;
+      --text-muted:#8b949e;
+      --radius:    12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                   "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: .05em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h1 .icon { font-size: 1.8rem; }
+
+    /* ── CARD ─────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 480px;
+      overflow: hidden;
+    }
+    .card-header {
+      background: var(--surface2);
+      padding: 12px 16px;
+      font-weight: 600;
+      font-size: .9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-body { padding: 16px; }
+
+    /* ── CAMERA ───────────────────────────────────────── */
+    #camera-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    #preview, #snapshot {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+    #snapshot { display: none; }
+
+    /* quality overlay */
+    #quality-bar {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      height: 6px;
+      background: rgba(255,255,255,.15);
+      border-radius: 3px;
+      overflow: hidden;
+      display: none;
+    }
+    #quality-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width .4s, background .4s;
+    }
+
+    #scan-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,.55);
+      flex-direction: column;
+      gap: 12px;
+      border-radius: 8px;
+    }
+    #scan-overlay.active { display: flex; }
+    .scan-spinner {
+      width: 52px; height: 52px;
+      border: 4px solid rgba(255,255,255,.15);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #fail-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(0,0,0,.7);
+      border-radius: 8px;
+    }
+    #fail-overlay.active { display: flex; }
+    .fail-icon { font-size: 2.8rem; }
+    .fail-msg { font-size: .9rem; color: #fff; text-align: center; padding: 0 16px; }
+
+    /* ── BUTTONS ──────────────────────────────────────── */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px 8px;
+      border: none;
+      border-radius: 8px;
+      font-size: .92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity .15s, transform .1s;
+      min-width: 80px;
+    }
+    .btn:active { transform: scale(.96); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-primary  { background: var(--accent);  color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-d); }
+    .btn-success  { background: var(--green);   color: #fff; }
+    .btn-danger   { background: var(--red);     color: #fff; }
+    .btn-warning  { background: var(--orange);  color: #fff; }
+    .btn-ghost    { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover:not(:disabled) { background: var(--border); }
+
+    /* retry pulse animation */
+    .btn-retry-pulse {
+      animation: retryPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes retryPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(31,156,240,.5); }
+      50%       { box-shadow: 0 0 0 8px rgba(31,156,240,0); }
+    }
+
+    /* ── RETRY TIPS ───────────────────────────────────── */
+    #retry-tips {
+      display: none;
+      background: #1c2128;
+      border: 1px solid var(--orange);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 10px;
+      font-size: .85rem;
+      line-height: 1.7;
+    }
+    #retry-tips.active { display: block; }
+    #retry-tips .tips-title {
+      color: var(--orange);
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #retry-tips ul { padding-left: 18px; color: var(--text-muted); }
+    #retry-tips li { margin-bottom: 4px; }
+    .retry-count-badge {
+      background: var(--orange);
+      color: #000;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 10px;
+    }
+
+    /* ── VOICE ────────────────────────────────────────── */
+    #voice-section { display: none; }
+    #voice-section.active { display: block; }
+
+    #voice-btn {
+      width: 100%;
+      height: 72px;
+      font-size: 1rem;
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+    #voice-btn.recording {
+      background: var(--red) !important;
+      animation: voicePulse 1s ease-in-out infinite;
+    }
+    @keyframes voicePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(218,54,51,.5); }
+      50%       { box-shadow: 0 0 0 12px rgba(218,54,51,0); }
+    }
+
+    #voice-transcript {
+      margin-top: 10px;
+      min-height: 44px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: .9rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    #voice-transcript.has-text { color: var(--text); font-style: normal; }
+
+    #voice-parsed {
+      display: none;
+      margin-top: 10px;
+      background: rgba(46,160,67,.12);
+      border: 1px solid var(--green);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: .88rem;
+    }
+    #voice-parsed.active { display: block; }
+    .parsed-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .parsed-label { color: var(--text-muted); font-size: .8rem; }
+    .parsed-value { font-weight: 700; font-size: 1rem; }
+
+    .voice-examples {
+      margin-top: 10px;
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+    .voice-examples span {
+      display: inline-block;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 3px 10px;
+      margin: 3px 3px 0 0;
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+    .voice-examples span:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ── MANUAL INPUT ─────────────────────────────────── */
+    #manual-section { display: none; }
+    #manual-section.active { display: block; }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .input-group { display: flex; flex-direction: column; gap: 5px; }
+    .input-group label { font-size: .8rem; color: var(--text-muted); }
+    .input-group select,
+    .input-group input[type="number"],
+    .input-group input[type="text"] {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: .95rem;
+      width: 100%;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .input-group select:focus,
+    .input-group input:focus { border-color: var(--accent); }
+    .input-group select option { background: var(--surface2); }
+
+    /* ── STATUS BAR ───────────────────────────────────── */
+    #status-bar {
+      width: 100%;
+      max-width: 480px;
+      min-height: 38px;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: .85rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background .3s, border-color .3s;
+      border: 1px solid transparent;
+    }
+    #status-bar.info    { background: rgba(31,156,240,.12); border-color: var(--accent); }
+    #status-bar.success { background: rgba(46,160,67,.12);  border-color: var(--green); }
+    #status-bar.error   { background: rgba(218,54,51,.12);  border-color: var(--red); }
+    #status-bar.warning { background: rgba(210,153,34,.12); border-color: var(--orange); }
+
+    /* ── CATCH LOG ────────────────────────────────────── */
+    #log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    #log-list::-webkit-scrollbar { width: 5px; }
+    #log-list::-webkit-scrollbar-track { background: transparent; }
+    #log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .log-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: slideIn .25s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .log-item .method-badge {
+      font-size: .7rem;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge-photo  { background: rgba(31,156,240,.2);  color: var(--accent); }
+    .badge-voice  { background: rgba(46,160,67,.2);   color: var(--green); }
+    .badge-manual { background: rgba(210,153,34,.2);  color: var(--orange); }
+
+    .log-info { flex: 1; min-width: 0; }
+    .log-species { font-weight: 600; font-size: .95rem; }
+    .log-detail  { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+
+    .log-count {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .log-del {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color .15s;
+      flex-shrink: 0;
+    }
+    .log-del:hover { color: var(--red); }
+
+    #log-empty {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 24px 0;
+      font-size: .9rem;
+    }
+
+    /* ── SUMMARY ──────────────────────────────────────── */
+    #summary-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .summary-stat {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .summary-stat .s-val {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .summary-stat .s-lbl {
+      font-size: .75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* ── TABS ─────────────────────────────────────────── */
+    .tab-row {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .tab {
+      flex: 1;
+      padding: 9px 4px;
+      text-align: center;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      transition: color .15s, border-color .15s;
+      user-select: none;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* ── MISC ─────────────────────────────────────────── */
+    .section-label {
+      font-size: .78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    @media (max-width: 380px) {
+      body { padding: 10px; }
+      h1   { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<h1><span class="icon">🎣</span> 渔获记录仪</h1>
+
+<!-- ── CAPTURE CARD ──────────────────────────────────── -->
+<div class="card" id="capture-card">
+  <div class="card-header">📷 拍照识别</div>
+  <div class="card-body">
+
+    <!-- camera viewport -->
+    <div id="camera-wrapper">
+      <video id="preview" autoplay playsinline muted></video>
+      <canvas id="snapshot" style="display:none"></canvas>
+      <img id="snapshot-img" style="display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:8px;" alt="快照" />
+
+      <div id="quality-bar"><div id="quality-fill"></div></div>
+
+      <div id="scan-overlay">
+        <div class="scan-spinner"></div>
+        <span style="color:#fff;font-size:.9rem;">AI识别中…</span>
+      </div>
+
+      <div id="fail-overlay">
+        <div class="fail-icon">⚠️</div>
+        <div class="fail-msg" id="fail-msg">图片模糊或光线不足，<br>识别失败</div>
+      </div>
+    </div>
+
+    <!-- quality hint -->
+    <div id="quality-hint" style="font-size:.78rem; color:var(--text-muted); margin-top:6px; min-height:18px;"></div>
+
+    <!-- retry tips -->
+    <div id="retry-tips">
+      <div class="tips-title">
+        💡 快速重试建议
+        <span class="retry-count-badge" id="retry-count-badge">第1次</span>
+      </div>
+      <ul id="tips-list"></ul>
+    </div>
+
+    <!-- main action buttons -->
+    <div class="btn-row" id="main-btn-row">
+      <button class="btn btn-primary" id="btn-start-cam">📷 开启摄像头</button>
+    </div>
+    <div class="btn-row" id="capture-btn-row" style="display:none">
+      <button class="btn btn-success" id="btn-capture">📸 拍照识别</button>
+      <button class="btn btn-ghost"   id="btn-switch-cam">🔄</button>
+    </div>
+    <div class="btn-row" id="retry-btn-row" style="display:none">
+      <button class="btn btn-primary btn-retry-pulse" id="btn-retry">🔄 快速重试</button>
+      <button class="btn btn-ghost"                   id="btn-voice-after-fail">🎙️ 语音报数</button>
+      <button class="btn btn-ghost"                   id="btn-manual-after-fail">✏️ 手动录入</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── VOICE CARD ────────────────────────────────────── -->
+<div class="card" id="voice-card">
+  <div class="card-header">🎙️ 语音报数</div>
+  <div class="card-body">
+
+    <div id="voice-section" class="active">
+      <button class="btn btn-danger" id="voice-btn">🎙️ 按住说话</button>
+
+      <div class="voice-examples">
+        示例短语（点击测试）：
+        <span onclick="simulateVoice('大号，10只')">大号，10只</span>
+        <span onclick="simulateVoice('小黄鱼 5条')">小黄鱼 5条</span>
+        <span onclick="simulateVoice('带鱼，三十尾')">带鱼，三十尾</span>
+        <span onclick="simulateVoice('中号螃蟹 八只')">中号螃蟹 八只</span>
+        <span onclick="simulateVoice('鲈鱼两条')">鲈鱼两条</span>
+        <span onclick="simulateVoice('大黄鱼 一百二十条')">大黄鱼 一百二十条</span>
+      </div>
+
+      <div id="voice-transcript">等待语音输入…</div>
+
+      <div id="voice-parsed">
+        <div class="parsed-row">
+          <span class="parsed-label">识别品种</span>
+          <span class="parsed-value" id="p-species">—</span>
+        </div>
+        <div class="parsed-row">
+          <span class="parsed-label">规格</span>
+          <span class="parsed-value" id="p-grade">—</span>
+        </div>
+        <div class="parsed-row" style="margin-bottom:0">
+          <span class="parsed-label">数量</span>
+          <span class="parsed-value" id="p-count">—</span>
+        </div>
+        <button class="btn btn-success" id="btn-confirm-voice" style="width:100%;margin-top:12px;">✅ 确认录入</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── MANUAL CARD ───────────────────────────────────── -->
+<div class="card" id="manual-card">
+  <div class="card-header">✏️ 手动录入</div>
+  <div class="card-body">
+    <div class="input-grid">
+      <div class="input-group">
+        <label>品种</label>
+        <select id="m-species">
+          <option value="大黄鱼">大黄鱼</option>
+          <option value="小黄鱼">小黄鱼</option>
+          <option value="带鱼">带鱼</option>
+          <option value="鲈鱼">鲈鱼</option>
+          <option value="螃蟹">螃蟹</option>
+          <option value="对虾">对虾</option>
+          <option value="墨鱼">墨鱼</option>
+          <option value="鲷鱼">鲷鱼</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>规格</label>
+        <select id="m-grade">
+          <option value="大号">大号</option>
+          <option value="中号">中号</option>
+          <option value="小号">小号</option>
+          <option value="混合">混合</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>数量</label>
+        <input type="number" id="m-count" min="1" max="9999" value="1" />
+      </div>
+      <div class="input-group">
+        <label>备注</label>
+        <input type="text" id="m-note" placeholder="可选" />
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn btn-success" id="btn-manual-save" style="flex:1;">💾 保存记录</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── STATUS BAR ────────────────────────────────────── -->
+<div id="status-bar" class="info">
+  <span id="status-icon">ℹ️</span>
+  <span id="status-text">点击"开启摄像头"开始拍照，或直接使用语音/手动录入</span>
+</div>
+
+<!-- ── CATCH LOG CARD ────────────────────────────────── -->
+<div class="card" style="max-width:480px;width:100%;">
+  <div class="card-header" style="justify-content:space-between;">
+    <span>📋 渔获记录</span>
+    <button class="btn btn-ghost" id="btn-export" style="padding:4px 10px;font-size:.78rem;min-width:auto;flex:none;">导出</button>
+  </div>
+  <div class="card-body">
+    <div id="summary-row" style="display:none;">
+      <div class="summary-stat"><div class="s-val" id="s-records">0</div><div class="s-lbl">条记录</div></div>
+      <div class="summary-stat"><div class="s-val" id="s-total">0</div><div class="s-lbl">总数量</div></div>
+      <div class="summary-stat"><div class="s-val" id="s-species">0</div><div class="s-lbl">品种数</div></div>
+    </div>
+    <div id="log-list">
+      <div id="log-empty">暂无记录，开始记录今日渔获吧！🐟</div>
+    </div>
+  </div>
+</div>
+
+<div style="height:24px;"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════════ */
+const state = {
+  stream: null,
+  facingMode: 'environment',
+  retryCount: 0,
+  maxRetries: 5,
+  isRecognizing: false,
+  voiceActive: false,
+  catches: JSON.parse(localStorage.getItem('fishCatches') || '[]'),
+  pendingVoice: null,
+};
+
+/* ═══════════════════════════════════════════════════════
+   DOM REFS
+══════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+
+const preview       = $('preview');
+const snapshotImg   = $('snapshot-img');
+const scanOverlay   = $('scan-overlay');
+const failOverlay   = $('fail-overlay');
+const failMsg       = $('fail-msg');
+const qualityBar    = $('quality-bar');
+const qualityFill   = $('quality-fill');
+const qualityHint   = $('quality-hint');
+const retryTips     = $('retry-tips');
+const retryBadge    = $('retry-count-badge');
+const tipsList      = $('tips-list');
+
+const mainBtnRow    = $('main-btn-row');
+const captureBtnRow = $('capture-btn-row');
+const retryBtnRow   = $('retry-btn-row');
+
+const voiceBtn      = $('voice-btn');
+const voiceTranscript = $('voice-transcript');
+const voiceParsed   = $('voice-parsed');
+
+const statusBar     = $('status-bar');
+const statusIcon    = $('status-icon');
+const statusText    = $('status-text');
+
+/* ═══════════════════════════════════════════════════════
+   STATUS HELPER
+══════════════════════════════════════════════════════ */
+function setStatus(type, icon, text) {
+  statusBar.className = type;
+  statusIcon.textContent = icon;
+  statusText.textContent = text;
+}
+
+/* ═══════════════════════════════════════════════════════
+   CAMERA
+══════════════════════════════════════════════════════ */
+$('btn-start-cam').onclick = async () => {
+  await startCamera();
+};
+
+$('btn-switch-cam').onclick = async () => {
+  state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+  await startCamera();
+};
+
+async function startCamera() {
+  try {
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false,
+    });
+    state.stream = stream;
+    preview.srcObject = stream;
+    preview.style.display = 'block';
+    snapshotImg.style.display = 'none';
+    failOverlay.classList.remove('active');
+    retryTips.classList.remove('active');
+
+    mainBtnRow.style.display   = 'none';
+    captureBtnRow.style.display = 'flex';
+    retryBtnRow.style.display  = 'none';
+
+    state.retryCount = 0;
+    setStatus('info', '📷', '摄像头已开启，请对准渔获后拍照');
+  } catch (err) {
+    setStatus('error', '❌', '无法访问摄像头：' + err.message);
+    mainBtnRow.style.display = 'flex';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   CAPTURE & RECOGNITION
+══════════════════════════════════════════════════════ */
+$('btn-capture').onclick = () => captureAndRecognize();
+$('btn-retry').onclick   = () => {
+  retryTips.classList.remove('active');
+  failOverlay.classList.remove('active');
+  preview.style.display = 'block';
+  snapshotImg.style.display = 'none';
+  captureBtnRow.style.display = 'flex';
+  retryBtnRow.style.display = 'none';
+  setStatus('info', '📷', '已就绪，请调整角度再次拍照');
+};
+
+function captureAndRecognize() {
+  if (!state.stream) return;
+  state.isRecognizing = true;
+  captureBtnRow.style.display = 'none';
+  retryBtnRow.style.display   = 'none';
+
+  // capture frame
+  const canvas = document.createElement('canvas');
+  canvas.width  = preview.videoWidth  || 640;
+  canvas.height = preview.videoHeight || 480;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(preview, 0, 0, canvas.width, canvas.height);
+  const dataUrl = canvas.toDataURL('image/jpeg', .85);
+
+  // show snapshot
+  snapshotImg.src = dataUrl;
+  snapshotImg.style.display = 'block';
+  preview.style.display = 'none';
+
+  // show scan overlay
+  scanOverlay.classList.add('active');
+  qualityBar.style.display = 'block';
+  animateQualityBar();
+
+  setStatus('info', '🔍', 'AI识别中，请稍候…');
+
+  // simulate async recognition with variable quality
+  simulateRecognition(dataUrl);
+}
+
+function animateQualityBar() {
+  let w = 0;
+  const iv = setInterval(() => {
+    w = Math.min(w + Math.random() * 12, 95);
+    qualityFill.style.width = w + '%';
+    if (w >= 95) clearInterval(iv);
+  }, 120);
+}
+
+function simulateRecognition(dataUrl) {
+  const delay = 1200 + Math.random() * 800;
+  setTimeout(() => {
+    scanOverlay.classList.remove('active');
+    qualityBar.style.display = 'none';
+    qualityFill.style.width  = '0%';
+
+    // quality score: fail more often on first attempt to demo retry
+    const baseFailRate = state.retryCount === 0 ? 0.55 : Math.max(0.05, 0.4 - state.retryCount * 0.1);
+    const quality = Math.random();
+    const failed  = quality < baseFailRate;
+
+    if (failed) {
+      handleRecognitionFailure(quality);
+    } else {
+      handleRecognitionSuccess(quality);
+    }
+    state.isRecognizing = false;
+  }, delay);
+}
+
+const FISH_SPECIES = ['大黄鱼','小黄鱼','带鱼','鲈鱼','螃蟹','对虾','墨鱼','鲷鱼'];
+const GRADES       = ['大号','中号','小号'];
+
+function handleRecognitionSuccess(quality) {
+  const species = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+  const grade   = GRADES[Math.floor(Math.random() * GRADES.length)];
+  const count   = Math.floor(Math.random() * 50) + 1;
+
+  const pct = Math.floor(quality * 100);
+  qualityHint.textContent = `识别质量：${pct}%`;
+  qualityHint.style.color = pct > 70 ? 'var(--green)' : 'var(--orange)';
+
+  addCatch({ species, grade, count, method: 'photo', note: `质量${pct}%` });
+  state.retryCount = 0;
+
+  captureBtnRow.style.display = 'flex';
+  retryBtnRow.style.display   = 'none';
+  retryTips.classList.remove('active');
+  failOverlay.classList.remove('active');
+
+  setStatus('success', '✅', `识别成功！${species}（${grade}）× ${count} 条/只`);
+}
+
+/* ═══════════════════════════════════════════════════════
+   RETRY MECHANISM
+══════════════════════════════════════════════════════ */
+const FAIL_REASONS = [
+  '图片模糊，可能手抖了',
+  '光线太暗，识别困难',
+  '目标太小或角度不佳',
+  '背景杂乱，干扰识别',
+];
+
+const RETRY_TIPS_SETS = [
+  [ // retry 1
+    '双手握稳手机，屏住呼吸再拍',
+    '靠近渔获，保持距离约 30–50 cm',
+    '确保光线充足，避免逆光',
+  ],
+  [ // retry 2
+    '尝试在船舷遮挡直射阳光',
+    '让渔获平铺，减少阴影',
+    '点击画面对焦后再拍',
+  ],
+  [ // retry 3
+    '使用手机手电筒补光',
+    '换个角度，从正上方俯拍',
+    '保持手臂夹紧身体减少抖动',
+  ],
+  [ // retry 4
+    '清洁镜头，擦去水渍',
+    '多次点击屏幕等待自动对焦',
+    '也可直接使用语音报数，无需拍照',
+  ],
+];
+
+function handleRecognitionFailure(quality) {
+  state.retryCount++;
+  const reason = FAIL_REASONS[Math.floor(Math.random() * FAIL_REASONS.length)];
+  failMsg.innerHTML = `${reason}，<br>识别失败`;
+  failOverlay.classList.add('active');
+  qualityHint.textContent = `识别质量过低（${Math.floor(quality * 100)}%），无法确认`;
+  qualityHint.style.color = 'var(--red)';
+
+  // show retry tips
+  const tipIdx = Math.min(state.retryCount - 1, RETRY_TIPS_SETS.length - 1);
+  const tips   = RETRY_TIPS_SETS[tipIdx];
+  tipsList.innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+  retryBadge.textContent = `第${state.retryCount}次`;
+  retryTips.classList.add('active');
+
+  retryBtnRow.style.display   = 'flex';
+  captureBtnRow.style.display = 'none';
+
+  if (state.retryCount >= state.maxRetries) {
+    setStatus('warning', '⚠️', `已重试 ${state.retryCount} 次，建议改用语音或手动录入`);
+    $('btn-retry').disabled = true;
+    $('btn-retry').textContent = '🚫 重试次数已满';
+  } else {
+    setStatus('warning', '⚠️',
+      `识别失败（第${state.retryCount}次），可重试或使用语音/手动录入`);
+  }
+}
+
+$('btn-voice-after-fail').onclick = () => {
+  $('voice-card').scrollIntoView({ behavior: 'smooth' });
+  setTimeout(() => voiceBtn.click(), 400);
+};
+$('btn-manual-after-fail').onclick = () => {
+  $('manual-card').scrollIntoView({ behavior: 'smooth' });
+};
+
+/* ═══════════════════════════════════════════════════════
+   VOICE INPUT  (Web Speech API)
+══════════════════════════════════════════════════════ */
+let recognition = null;
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (SpeechRec) {
+  recognition = new SpeechRec();
+  recognition.lang        = 'zh-CN';
+  recognition.continuous  = false;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 3;
+
+  recognition.onresult = e => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t;
+      else interim += t;
+    }
+    const text = final || interim;
+    voiceTranscript.textContent = text || '…';
+    voiceTranscript.classList.toggle('has-text', !!text);
+    if (final) processVoiceText(final);
+  };
+
+  recognition.onerror = e => {
+    stopVoice();
+    const msgs = { 'no-speech': '未检测到语音，请重试', 'not-allowed': '麦克风权限被拒绝',
+                   'network': '网络错误', 'aborted': '已取消' };
+    setStatus('error', '❌', msgs[e.error] || '语音识别出错：' + e.error);
+  };
+
+  recognition.onend = () => stopVoice();
+}
+
+voiceBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  startVoice();
+});
+voiceBtn.addEventListener('pointerup',   e => { e.preventDefault(); stopVoice(); });
+voiceBtn.addEventListener('pointerleave',e => { if (state.voiceActive) stopVoice(); });
+
+function startVoice() {
+  if (!SpeechRec) {
+    setStatus('error', '❌', '该浏览器不支持语音识别（建议使用 Chrome）');
+    return;
+  }
+  state.voiceActive = true;
+  voiceBtn.classList.add('recording');
+  voiceBtn.textContent = '🔴 正在录音… 松手结束';
+  voiceTranscript.textContent = '…';
+  voiceTranscript.classList.remove('has-text');
+  voiceParsed.classList.remove('active');
+  try { recognition.start(); } catch(e) { /* already started */ }
+  setStatus('info', '🎙️', '正在录音，请说出品种和数量');
+}
+
+function stopVoice() {
+  if (!state.voiceActive) return;
+  state.voiceActive = false;
+  voiceBtn.classList.remove('recording');
+  voiceBtn.textContent = '🎙️ 按住说话';
+  try { recognition.stop(); } catch(e) {}
+}
+
+/* ── Voice text parsing ─────────────────────────────── */
+
+// Chinese number words → digits
+const CN_NUM_MAP = {
+  '零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,
+  '十':10,'百':100,'千':1000,'万':10000,
+  '两':2,'俩':2,'仨':3,
+};
+
+function parseCNNumber(str) {
+  // first try to extract plain arabic number
+  const arabic = str.match(/\d+/);
+  if (arabic) return parseInt(arabic[0], 10);
+
+  // parse Chinese number expression
+  let result = 0, section = 0, cur = 0;
+  for (const ch of str) {
+    const n = CN_NUM_MAP[ch];
+    if (n === undefined) continue;
+    if (n === 10000) { result = (result + section + cur) * n; section = 0; cur = 0; }
+    else if (n >= 100) { section += (cur || 1) * n; cur = 0; }
+    else if (n >= 10)  { section += (cur || 1) * n; cur = 0; }
+    else cur = n;
+  }
+  result += section + cur;
+  return result || NaN;
+}
+
+const GRADE_WORDS = {
+  '大号':'大号','大':'大号','特大':'大号','超大':'大号',
+  '中号':'中号','中':'中号','中等':'中号',
+  '小号':'小号','小':'小号',
+};
+const UNIT_WORDS  = ['只','条','尾','斤','头','个','串','网','箱','桶'];
+const SPECIES_LIST = [
+  '大黄鱼','小黄鱼','黄鱼','带鱼','鲈鱼','螃蟹','对虾','墨鱼','鲷鱼',
+  '鲫鱼','草鱼','鲤鱼','鲑鱼','三文鱼','金枪鱼','鳕鱼','比目鱼','石斑鱼',
+  '鲳鱼','沙丁鱼','秋刀鱼','多宝鱼','舌鳎','虾','蟹',
+];
+
+function parseVoiceText(text) {
+  if (!text) return null;
+
+  // detect species
+  let species = null;
+  for (const sp of SPECIES_LIST) {
+    if (text.includes(sp)) { species = sp; break; }
+  }
+
+  // detect grade
+  let grade = null;
+  for (const [word, val] of Object.entries(GRADE_WORDS)) {
+    if (text.includes(word)) { grade = val; break; }
+  }
+
+  // detect count: find number before or after unit words
+  let count = NaN;
+  for (const unit of UNIT_WORDS) {
+    const re = new RegExp(`([\\d零一二三四五六七八九十百千万两俩仨]+)\\s*${unit}`);
+    const m  = text.match(re);
+    if (m) { count = parseCNNumber(m[1]); break; }
+  }
+  // fallback: any number in text
+  if (isNaN(count)) {
+    const nums = text.match(/[\d零一二三四五六七八九十百千万两俩仨]+/g);
+    if (nums) count = parseCNNumber(nums[nums.length - 1]);
+  }
+
+  if (!species && !count) return null;
+  return { species: species || '未知品种', grade: grade || '混合', count: isNaN(count) ? null : count };
+}
+
+function processVoiceText(text) {
+  const parsed = parseVoiceText(text);
+  if (!parsed) {
+    voiceParsed.classList.remove('active');
+    setStatus('warning', '⚠️', '未能解析品种和数量，请再说一次');
+    return;
+  }
+
+  $('p-species').textContent = parsed.species;
+  $('p-grade').textContent   = parsed.grade;
+  $('p-count').textContent   = parsed.count !== null ? parsed.count + ' 条/只' : '未识别';
+  voiceParsed.classList.add('active');
+  state.pendingVoice = parsed;
+
+  setStatus('success', '🎙️',
+    `解析成功：${parsed.species}（${parsed.grade}）× ${parsed.count ?? '?'}`);
+}
+
+$('btn-confirm-voice').onclick = () => {
+  if (!state.pendingVoice) return;
+  const { species, grade, count } = state.pendingVoice;
+  if (!count) { setStatus('error', '❌', '数量未识别，请重新语音输入'); return; }
+  addCatch({ species, grade, count, method: 'voice', note: '' });
+  voiceParsed.classList.remove('active');
+  voiceTranscript.textContent = '等待语音输入…';
+  voiceTranscript.classList.remove('has-text');
+  state.pendingVoice = null;
+};
+
+/* simulate voice (for demo examples) */
+window.simulateVoice = text => {
+  voiceTranscript.textContent = text;
+  voiceTranscript.classList.add('has-text');
+  processVoiceText(text);
+  setStatus('info', '🎙️', `模拟语音：「${text}」`);
+};
+
+/* ═══════════════════════════════════════════════════════
+   MANUAL INPUT
+══════════════════════════════════════════════════════ */
+$('btn-manual-save').onclick = () => {
+  const species = $('m-species').value;
+  const grade   = $('m-grade').value;
+  const count   = parseInt($('m-count').value, 10);
+  const note    = $('m-note').value.trim();
+
+  if (!count || count < 1) { setStatus('error','❌','请输入有效数量'); return; }
+
+  addCatch({ species, grade, count, method: 'manual', note });
+  $('m-count').value = '1';
+  $('m-note').value  = '';
+};
+
+/* ═══════════════════════════════════════════════════════
+   CATCH LOG
+══════════════════════════════════════════════════════ */
+function addCatch(entry) {
+  entry.id   = Date.now();
+  entry.time = new Date().toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit' });
+  state.catches.unshift(entry);
+  saveCatches();
+  renderLog();
+  setStatus('success', '✅',
+    `已记录：${entry.species}（${entry.grade}）× ${entry.count}　[${methodLabel(entry.method)}]`);
+}
+
+function methodLabel(m) {
+  return { photo:'拍照', voice:'语音', manual:'手动' }[m] || m;
+}
+
+function saveCatches() {
+  try { localStorage.setItem('fishCatches', JSON.stringify(state.catches)); } catch(e){}
+}
+
+function renderLog() {
+  const list = $('log-list');
+  const empty = $('log-empty');
+
+  if (state.catches.length === 0) {
+    empty.style.display = 'block';
+    $('summary-row').style.display = 'none';
+    list.innerHTML = '';
+    list.appendChild(empty);
+    updateSummary();
+    return;
+  }
+
+  empty.style.display = 'none';
+  $('summary-row').style.display = 'flex';
+
+  list.innerHTML = state.catches.map(c => `
+    <div class="log-item" data-id="${c.id}">
+      <span class="method-badge badge-${c.method}">${methodLabel(c.method)}</span>
+      <div class="log-info">
+        <div class="log-species">${c.species} · ${c.grade}</div>
+        <div class="log-detail">${c.time}${c.note ? ' · ' + c.note : ''}</div>
+      </div>
+      <div class="log-count">${c.count}</div>
+      <button class="log-del" onclick="deleteCatch(${c.id})" title="删除">✕</button>
+    </div>
+  `).join('');
+
+  updateSummary();
+}
+
+function updateSummary() {
+  const total   = state.catches.reduce((s, c) => s + c.count, 0);
+  const species = new Set(state.catches.map(c => c.species)).size;
+  $('s-records').textContent = state.catches.length;
+  $('s-total').textContent   = total;
+  $('s-species').textContent = species;
+}
+
+window.deleteCatch = id => {
+  state.catches = state.catches.filter(c => c.id !== id);
+  saveCatches();
+  renderLog();
+};
+
+$('btn-export').onclick = () => {
+  if (!state.catches.length) { setStatus('warning','⚠️','暂无记录可导出'); return; }
+  const lines = [
+    '时间,品种,规格,数量,录入方式,备注',
+    ...state.catches.map(c =>
+      [c.time, c.species, c.grade, c.count, methodLabel(c.method), c.note || ''].join(',')
+    ),
+  ];
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `渔获记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g,'-')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════ */
+renderLog();
+
+// warn if Speech API unavailable
+if (!SpeechRec) {
+  const warn = document.createElement('div');
+  warn.style.cssText = 'background:rgba(218,54,51,.15);border:1px solid var(--red);border-radius:8px;padding:10px 14px;font-size:.82rem;color:var(--text-muted);max-width:480px;width:100%;';
+  warn.innerHTML = '⚠️ 当前浏览器不支持 Web Speech API（语音识别），建议使用最新版 Chrome 浏览器。';
+  $('voice-card').after(warn);
+}
+</script>
+</body>
+</html>
