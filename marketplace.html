@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FishMarket – Post to Marketplace</title>
+<style>
+  /* ── Reset & tokens ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a1628;
+    --bg2:       #0f1f3d;
+    --bg3:       #162647;
+    --border:    #1e3a5f;
+    --accent:    #00c8ff;
+    --accent2:   #0096cc;
+    --success:   #00e676;
+    --warn:      #ffab40;
+    --danger:    #ff5252;
+    --text:      #d0e8ff;
+    --muted:     #607d9a;
+    --radius:    10px;
+    --glow:      0 0 12px rgba(0,200,255,.35);
+    --card-glow: 0 4px 24px rgba(0,0,0,.5);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Scanline overlay (aesthetic) ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px,
+      rgba(0,0,0,.06) 2px, rgba(0,0,0,.06) 4px);
+  }
+
+  /* ── Top bar ── */
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 1.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 58px; position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: .55rem; }
+  .logo svg { width: 28px; height: 28px; }
+  .logo span { font-size: 1.15rem; font-weight: 700; letter-spacing: .04em;
+    color: var(--accent); text-shadow: var(--glow); }
+
+  nav { display: flex; gap: .25rem; }
+  .nav-btn {
+    background: transparent; border: none; color: var(--muted);
+    padding: .4rem .85rem; border-radius: var(--radius); cursor: pointer;
+    font-size: .88rem; font-weight: 600; transition: color .2s, background .2s;
+  }
+  .nav-btn:hover { background: var(--bg3); color: var(--text); }
+  .nav-btn.active { background: var(--bg3); color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent); }
+
+  /* ── Main layout ── */
+  main { flex: 1; padding: 1.5rem; max-width: 960px; margin: 0 auto; width: 100%; }
+
+  /* ── Views ── */
+  .view { display: none; animation: fadeIn .3s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ── Section headings ── */
+  .section-title {
+    font-size: 1.35rem; font-weight: 700; color: var(--accent);
+    border-left: 3px solid var(--accent); padding-left: .65rem;
+    margin-bottom: 1.25rem; text-shadow: var(--glow);
+  }
+  .section-sub { color: var(--muted); font-size: .85rem; margin-top: .2rem; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.25rem;
+    box-shadow: var(--card-glow); margin-bottom: 1rem;
+  }
+  .card-title { font-size: .95rem; font-weight: 700; color: var(--accent);
+    margin-bottom: .75rem; display: flex; align-items: center; gap: .4rem; }
+
+  /* ── Scan summary grid ── */
+  .scan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .75rem; }
+  .stat-box {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: .9rem 1rem;
+    display: flex; flex-direction: column; gap: .25rem;
+  }
+  .stat-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .stat-value { font-size: 1.35rem; font-weight: 700; color: var(--text); }
+  .stat-unit { font-size: .78rem; color: var(--muted); }
+
+  /* ── Photo reel ── */
+  .photo-reel { display: flex; gap: .6rem; overflow-x: auto; padding-bottom: .4rem; }
+  .photo-reel::-webkit-scrollbar { height: 4px; }
+  .photo-reel::-webkit-scrollbar-track { background: transparent; }
+  .photo-reel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .scan-photo {
+    flex-shrink: 0; width: 110px; height: 80px; border-radius: 7px;
+    overflow: hidden; border: 1px solid var(--border); position: relative;
+    background: var(--bg3);
+  }
+  .scan-photo canvas { width: 100%; height: 100%; display: block; }
+  .scan-photo .photo-label {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: rgba(0,0,0,.6); font-size: .65rem; color: var(--accent);
+    padding: .15rem .35rem; text-align: center;
+  }
+
+  /* ── GPS block ── */
+  .gps-block {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: .85rem 1rem;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .gps-coords { font-size: .82rem; color: var(--muted); line-height: 1.7; }
+  .gps-coords strong { color: var(--text); font-family: monospace; }
+
+  /* ── Privacy toggle ── */
+  .privacy-row {
+    display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+    margin-top: .5rem;
+  }
+  .privacy-label { font-size: .82rem; }
+  .toggle-wrap { position: relative; }
+  .toggle-input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    display: inline-flex; align-items: center;
+    width: 46px; height: 24px; background: var(--border);
+    border-radius: 12px; cursor: pointer; transition: background .25s; position: relative;
+  }
+  .toggle-input:checked + .toggle-track { background: var(--success); }
+  .toggle-thumb {
+    position: absolute; left: 3px; width: 18px; height: 18px;
+    background: #fff; border-radius: 50%; transition: left .25s;
+    box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  .toggle-input:checked + .toggle-track .toggle-thumb { left: 25px; }
+
+  .privacy-badge {
+    font-size: .75rem; font-weight: 700; padding: .2rem .55rem; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  .badge-hidden  { background: rgba(255,82,82,.15);  color: var(--danger);  border: 1px solid var(--danger); }
+  .badge-visible { background: rgba(0,230,118,.12); color: var(--success); border: 1px solid var(--success); }
+
+  .sector-info { font-size: .8rem; color: var(--warn); margin-top: .4rem; }
+
+  /* ── Form elements ── */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; margin-bottom: .85rem; }
+  .form-row.single { grid-template-columns: 1fr; }
+  .field { display: flex; flex-direction: column; gap: .35rem; }
+  .field label { font-size: .78rem; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .06em; }
+  .field input, .field select, .field textarea {
+    background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+    border-radius: 7px; padding: .55rem .75rem; font-size: .92rem;
+    transition: border-color .2s, box-shadow .2s; outline: none; font-family: inherit;
+    resize: vertical;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,200,255,.12);
+  }
+  .field .hint { font-size: .72rem; color: var(--muted); }
+
+  /* ── Duration presets ── */
+  .duration-presets { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .35rem; }
+  .preset-btn {
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--muted); padding: .3rem .7rem; border-radius: 5px;
+    cursor: pointer; font-size: .8rem; font-weight: 600; transition: all .2s;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .preset-btn.selected { background: rgba(0,200,255,.1); border-color: var(--accent); color: var(--accent); }
+
+  /* ── Lot preview ── */
+  .lot-preview {
+    background: var(--bg3); border: 1px solid var(--accent);
+    border-radius: var(--radius); padding: 1rem;
+    box-shadow: 0 0 18px rgba(0,200,255,.1);
+  }
+  .lot-preview-title { font-size: .78rem; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--accent); margin-bottom: .7rem; }
+  .lot-preview-grid { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem;
+    font-size: .85rem; align-items: start; }
+  .lot-key { color: var(--muted); font-weight: 600; }
+  .lot-val { color: var(--text); font-family: monospace; }
+  .lot-val.price { color: var(--success); font-size: 1rem; font-weight: 700; }
+  .lot-val.warn  { color: var(--warn); }
+
+  /* ── Action buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .6rem 1.3rem; border-radius: var(--radius);
+    font-size: .9rem; font-weight: 700; cursor: pointer; border: none;
+    transition: all .2s; letter-spacing: .03em;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #001a2e; box-shadow: 0 3px 14px rgba(0,200,255,.35);
+  }
+  .btn-primary:hover { box-shadow: 0 4px 20px rgba(0,200,255,.55); transform: translateY(-1px); }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-success { background: linear-gradient(135deg, #00c853, #00e676); color: #001a10;
+    box-shadow: 0 3px 14px rgba(0,230,118,.3); }
+  .btn-success:hover { transform: translateY(-1px); box-shadow: 0 5px 20px rgba(0,230,118,.45); }
+
+  .btn-row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-top: 1.2rem; }
+
+  /* ── Stepper ── */
+  .stepper { display: flex; align-items: center; gap: 0; margin-bottom: 1.75rem; }
+  .step {
+    display: flex; flex-direction: column; align-items: center; gap: .3rem;
+    flex: 1; position: relative;
+  }
+  .step:not(:last-child)::after {
+    content: ''; position: absolute; top: 15px; left: calc(50% + 15px);
+    right: calc(-50% + 15px); height: 2px;
+    background: var(--border); z-index: 0;
+    transition: background .4s;
+  }
+  .step.done:not(:last-child)::after { background: var(--accent); }
+  .step-dot {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .8rem; font-weight: 700; z-index: 1;
+    border: 2px solid var(--border); background: var(--bg2);
+    color: var(--muted); transition: all .3s;
+  }
+  .step.active .step-dot { border-color: var(--accent); color: var(--accent);
+    box-shadow: 0 0 10px rgba(0,200,255,.4); background: rgba(0,200,255,.08); }
+  .step.done .step-dot { border-color: var(--success); background: rgba(0,230,118,.15);
+    color: var(--success); }
+  .step-label { font-size: .7rem; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .05em; text-align: center; }
+  .step.active .step-label { color: var(--accent); }
+  .step.done .step-label { color: var(--success); }
+
+  /* ── Marketplace listings ── */
+  .listings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 1rem; }
+  .lot-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    transition: border-color .2s, box-shadow .2s; cursor: pointer;
+  }
+  .lot-card:hover { border-color: var(--accent); box-shadow: 0 0 20px rgba(0,200,255,.15); }
+  .lot-thumb { height: 130px; position: relative; overflow: hidden; background: var(--bg3); }
+  .lot-thumb canvas { width: 100%; height: 100%; display: block; }
+  .lot-badge {
+    position: absolute; top: .5rem; right: .5rem; padding: .2rem .5rem;
+    border-radius: 4px; font-size: .7rem; font-weight: 700; text-transform: uppercase;
+  }
+  .badge-live   { background: rgba(0,200,255,.2); color: var(--accent); border: 1px solid var(--accent); }
+  .badge-closed { background: rgba(255,82,82,.15); color: var(--danger); border: 1px solid var(--danger); }
+  .lot-body { padding: .85rem; }
+  .lot-name { font-size: .95rem; font-weight: 700; margin-bottom: .35rem; }
+  .lot-meta { font-size: .78rem; color: var(--muted); display: flex; gap: .6rem; flex-wrap: wrap;
+    margin-bottom: .55rem; }
+  .lot-price-row { display: flex; align-items: center; justify-content: space-between; }
+  .lot-price { font-size: 1.05rem; font-weight: 700; color: var(--success); }
+  .lot-timer { font-size: .78rem; color: var(--warn); font-family: monospace; }
+  .lot-location { font-size: .75rem; color: var(--muted); margin-top: .35rem; }
+  .lot-location .loc-icon { margin-right: .25rem; }
+
+  /* ── Success screen ── */
+  .success-screen { text-align: center; padding: 2.5rem 1rem; }
+  .success-icon {
+    width: 72px; height: 72px; border-radius: 50%;
+    background: rgba(0,230,118,.12); border: 2px solid var(--success);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1.25rem; font-size: 2rem;
+    box-shadow: 0 0 24px rgba(0,230,118,.25);
+  }
+  .success-title { font-size: 1.5rem; font-weight: 700; color: var(--success);
+    margin-bottom: .5rem; text-shadow: 0 0 14px rgba(0,230,118,.4); }
+  .success-sub { color: var(--muted); font-size: .9rem; max-width: 400px; margin: 0 auto 1.5rem; }
+  .lot-id-box {
+    display: inline-block; background: var(--bg3); border: 1px solid var(--accent);
+    border-radius: 7px; padding: .45rem 1.1rem; font-family: monospace;
+    font-size: .95rem; color: var(--accent); margin-bottom: 1.5rem;
+    box-shadow: 0 0 10px rgba(0,200,255,.15);
+  }
+
+  /* ── Filter bar ── */
+  .filter-bar { display: flex; gap: .55rem; flex-wrap: wrap; margin-bottom: 1.2rem; align-items: center; }
+  .filter-chip {
+    padding: .3rem .75rem; border-radius: 20px; font-size: .8rem; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border); background: var(--bg3); color: var(--muted);
+    transition: all .2s;
+  }
+  .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-chip.active { background: rgba(0,200,255,.1); border-color: var(--accent); color: var(--accent); }
+
+  /* ── Bid modal overlay ── */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 200;
+    display: none; align-items: center; justify-content: center; padding: 1rem;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--bg2); border: 1px solid var(--accent);
+    border-radius: var(--radius); padding: 1.5rem;
+    max-width: 440px; width: 100%; box-shadow: 0 8px 40px rgba(0,200,255,.2);
+    animation: fadeIn .25s ease;
+  }
+  .modal-title { font-size: 1.1rem; font-weight: 700; color: var(--accent);
+    margin-bottom: 1rem; }
+  .modal-close { float: right; background: none; border: none; color: var(--muted);
+    font-size: 1.2rem; cursor: pointer; line-height: 1; margin-top: -2px; }
+  .modal-close:hover { color: var(--text); }
+  .modal-detail { font-size: .85rem; color: var(--muted); margin-bottom: .85rem; }
+  .modal-detail strong { color: var(--text); }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .form-row { grid-template-columns: 1fr; }
+    .scan-grid { grid-template-columns: 1fr 1fr; }
+    nav .nav-btn span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─────────────────── HEADER ─────────────────── -->
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 14 C6 8 12 5 14 5 C16 5 22 8 24 14 C22 20 16 23 14 23 C12 23 6 20 4 14Z"
+        fill="rgba(0,200,255,.15)" stroke="#00c8ff" stroke-width="1.5"/>
+      <ellipse cx="14" cy="14" rx="3" ry="3" fill="#00c8ff" opacity=".7"/>
+      <path d="M24 14 L28 12 L26 14 L28 16 Z" fill="#00c8ff"/>
+    </svg>
+    <span>FishMarket</span>
+  </div>
+  <nav>
+    <button class="nav-btn active" id="nav-scan" onclick="showView('scan')">
+      <span>📡 </span><span>Scan</span>
+    </button>
+    <button class="nav-btn" id="nav-post" onclick="showView('post')">
+      <span>➕ </span><span>Post</span>
+    </button>
+    <button class="nav-btn" id="nav-market" onclick="showView('market')">
+      <span>🛒 </span><span>Marketplace</span>
+    </button>
+  </nav>
+</header>
+
+<!-- ─────────────────── MAIN ─────────────────── -->
+<main>
+
+  <!-- ═══════════════ VIEW: SCAN RESULTS ═══════════════ -->
+  <div class="view active" id="view-scan">
+    <div class="section-title">Catch Scan Results
+      <div class="section-sub">Automated analysis from your latest haul</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card">
+      <div class="card-title">📊 Analysis Summary</div>
+      <div class="scan-grid">
+        <div class="stat-box">
+          <span class="stat-label">Species</span>
+          <span class="stat-value">Atlantic Cod</span>
+          <span class="stat-unit">Gadus morhua</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Quantity</span>
+          <span class="stat-value">48</span>
+          <span class="stat-unit">individual fish</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Total Weight</span>
+          <span class="stat-value">127.4</span>
+          <span class="stat-unit">kg estimated</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Avg. Size</span>
+          <span class="stat-value">62</span>
+          <span class="stat-unit">cm length</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Quality Grade</span>
+          <span class="stat-value" style="color:var(--success)">A+</span>
+          <span class="stat-unit">freshness index 97%</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Scan Time</span>
+          <span class="stat-value" style="font-size:1rem">14:32 UTC</span>
+          <span class="stat-unit">May 4, 2026</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scan photos -->
+    <div class="card">
+      <div class="card-title">📷 Scan Photos <span style="font-size:.75rem;color:var(--muted);font-weight:400">(6 captured)</span></div>
+      <div class="photo-reel" id="photoReel"></div>
+    </div>
+
+    <!-- GPS location -->
+    <div class="card">
+      <div class="card-title">📍 Catch Location</div>
+      <div class="gps-block">
+        <div class="gps-coords">
+          <div><strong>44°28'12.4" N</strong></div>
+          <div><strong>63°32'47.1" W</strong></div>
+          <div style="margin-top:.3rem;font-size:.78rem">Sambro Bank, Nova Scotia</div>
+          <div style="font-size:.75rem;color:var(--warn)">General sector: Sambro Sector</div>
+        </div>
+        <div id="miniMap" style="width:120px;height:80px;border-radius:8px;overflow:hidden;border:1px solid var(--border);flex-shrink:0;"></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="showView('post')">
+        ➕ Post to Marketplace
+      </button>
+      <button class="btn btn-ghost" onclick="rescan()">
+        🔄 Rescan
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════ VIEW: POST LISTING ═══════════════ -->
+  <div class="view" id="view-post">
+
+    <!-- Stepper -->
+    <div class="stepper" id="stepper">
+      <div class="step active" id="step-0"><div class="step-dot">1</div><div class="step-label">Lot Details</div></div>
+      <div class="step" id="step-1"><div class="step-dot">2</div><div class="step-label">Pricing</div></div>
+      <div class="step" id="step-2"><div class="step-dot">3</div><div class="step-label">Privacy</div></div>
+      <div class="step" id="step-3"><div class="step-dot">4</div><div class="step-label">Review</div></div>
+    </div>
+
+    <!-- STEP 0 – Lot Details -->
+    <div id="post-step-0">
+      <div class="section-title">Create Digital Lot</div>
+      <div class="card">
+        <div class="card-title">🐟 Catch Information</div>
+        <div class="form-row">
+          <div class="field">
+            <label>Species</label>
+            <input type="text" id="f-species" value="Atlantic Cod" />
+          </div>
+          <div class="field">
+            <label>Quantity (fish)</label>
+            <input type="number" id="f-qty" value="48" min="1" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Total Weight (kg)</label>
+            <input type="number" id="f-weight" value="127.4" step="0.1" />
+          </div>
+          <div class="field">
+            <label>Average Size (cm)</label>
+            <input type="number" id="f-size" value="62" />
+          </div>
+        </div>
+        <div class="form-row single">
+          <div class="field">
+            <label>Lot Title</label>
+            <input type="text" id="f-title" value="Fresh Atlantic Cod – 48pc Grade A+" />
+            <div class="hint">Visible to all buyers on the marketplace</div>
+          </div>
+        </div>
+        <div class="form-row single">
+          <div class="field">
+            <label>Description (optional)</label>
+            <textarea id="f-desc" rows="3">Prime Atlantic Cod caught on Sambro Bank. Immediately iced on-board. Excellent freshness, ideal for restaurants and fish markets.</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attached photos -->
+      <div class="card">
+        <div class="card-title">📷 Scan Photos <span style="font-size:.75rem;color:var(--success);font-weight:400">✓ Auto-attached</span></div>
+        <div class="photo-reel" id="postPhotoReel"></div>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:.6rem">6 scan images are automatically packaged into this digital lot.</div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="nextStep(1)">Next: Pricing →</button>
+        <button class="btn btn-ghost" onclick="showView('scan')">← Back to Scan</button>
+      </div>
+    </div>
+
+    <!-- STEP 1 – Pricing & Duration -->
+    <div id="post-step-1" style="display:none">
+      <div class="section-title">Set Pricing &amp; Auction Duration</div>
+      <div class="card">
+        <div class="card-title">💰 Starting Price</div>
+        <div class="form-row">
+          <div class="field">
+            <label>Starting Bid (CAD $)</label>
+            <input type="number" id="f-price" value="480" min="0" step="5"
+              oninput="updatePreview()" />
+            <div class="hint">Buyers cannot bid below this amount</div>
+          </div>
+          <div class="field">
+            <label>Reserve Price (CAD $) <span style="color:var(--muted);font-weight:400;font-size:.7rem">optional</span></label>
+            <input type="number" id="f-reserve" value="" placeholder="Hidden from buyers" min="0" step="5"
+              oninput="updatePreview()" />
+            <div class="hint">Lot only sells if this price is met</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Minimum Bid Increment (CAD $)</label>
+            <input type="number" id="f-increment" value="10" min="1" step="1"
+              oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>Currency</label>
+            <select id="f-currency" onchange="updatePreview()">
+              <option value="CAD">CAD – Canadian Dollar</option>
+              <option value="USD">USD – US Dollar</option>
+              <option value="EUR">EUR – Euro</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⏱ Auction Duration</div>
+        <div class="form-row">
+          <div class="field">
+            <label>Duration</label>
+            <input type="number" id="f-duration" value="2" min="1" max="168"
+              oninput="updatePreview()" />
+            <div class="hint">Hours until auction closes</div>
+          </div>
+          <div class="field">
+            <label>Unit</label>
+            <select id="f-dur-unit" onchange="updateDuration()">
+              <option value="hours">Hours</option>
+              <option value="days">Days</option>
+            </select>
+          </div>
+        </div>
+        <div class="duration-presets">
+          <button class="preset-btn selected" onclick="setDuration(2,'hours',this)">2 h</button>
+          <button class="preset-btn" onclick="setDuration(4,'hours',this)">4 h</button>
+          <button class="preset-btn" onclick="setDuration(6,'hours',this)">6 h</button>
+          <button class="preset-btn" onclick="setDuration(12,'hours',this)">12 h</button>
+          <button class="preset-btn" onclick="setDuration(24,'hours',this)">1 day</button>
+          <button class="preset-btn" onclick="setDuration(48,'hours',this)">2 days</button>
+          <button class="preset-btn" onclick="setDuration(72,'hours',this)">3 days</button>
+        </div>
+        <div id="closes-at" style="margin-top:.75rem;font-size:.8rem;color:var(--muted)"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="nextStep(2)">Next: Privacy →</button>
+        <button class="btn btn-ghost" onclick="nextStep(0)">← Back</button>
+      </div>
+    </div>
+
+    <!-- STEP 2 – GPS Privacy -->
+    <div id="post-step-2" style="display:none">
+      <div class="section-title">Location &amp; Privacy Settings</div>
+      <div class="card">
+        <div class="card-title">📍 GPS Coordinates</div>
+        <div class="gps-block" style="flex-direction:column;gap:.65rem">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.6rem">
+            <div class="gps-coords">
+              <div><strong>44°28'12.4" N, 63°32'47.1" W</strong></div>
+              <div style="font-size:.75rem;margin-top:.2rem">Sambro Bank, Nova Scotia, Canada</div>
+            </div>
+            <div id="miniMap2" style="width:120px;height:80px;border-radius:8px;overflow:hidden;border:1px solid var(--border);"></div>
+          </div>
+
+          <!-- Privacy toggle -->
+          <div style="border-top:1px solid var(--border);padding-top:.75rem">
+            <div style="font-size:.82rem;font-weight:600;color:var(--text);margin-bottom:.5rem">
+              Location Visibility to Buyers
+            </div>
+            <div class="privacy-row">
+              <span class="privacy-label">Hide exact GPS</span>
+              <label class="toggle-wrap" title="Hide exact GPS coordinates">
+                <input type="checkbox" class="toggle-input" id="gps-hide" checked onchange="updatePrivacy()" />
+                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+              </label>
+              <span class="privacy-badge" id="privacy-badge">Hidden</span>
+            </div>
+            <div id="privacy-desc" class="sector-info" style="margin-top:.55rem"></div>
+          </div>
+
+          <div id="location-preview" style="border-top:1px solid var(--border);padding-top:.75rem">
+            <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:.4rem">
+              What buyers will see:
+            </div>
+            <div id="buyer-location-view" style="font-size:.88rem;color:var(--text)"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🌐 Sector Map</div>
+        <div id="sectorMapContainer" style="border-radius:8px;overflow:hidden;border:1px solid var(--border);"></div>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:.55rem">
+          Sambro Sector covers approx. 850 km² of the Nova Scotia South Shore fishing grounds.
+          Exact coordinates are obfuscated to a ~25 km radius when privacy is enabled.
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="nextStep(3)">Next: Review →</button>
+        <button class="btn btn-ghost" onclick="nextStep(1)">← Back</button>
+      </div>
+    </div>
+
+    <!-- STEP 3 – Review & Post -->
+    <div id="post-step-3" style="display:none">
+      <div class="section-title">Review &amp; Post</div>
+
+      <div class="card">
+        <div class="card-title">🗂 Digital Lot Preview</div>
+        <div class="lot-preview" id="lotPreview">
+          <div class="lot-preview-title">// DIGITAL LOT SUMMARY //</div>
+          <div class="lot-preview-grid" id="lotPreviewGrid"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📷 Bundled Assets</div>
+        <div class="photo-reel" id="reviewPhotoReel"></div>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:.6rem">
+          6 scan photos + GPS data package will be visible to buyers after bid is accepted.
+        </div>
+      </div>
+
+      <div class="card" style="border-color: rgba(0,230,118,.3)">
+        <div class="card-title" style="color:var(--success)">✅ Checklist</div>
+        <div id="checklist" style="display:flex;flex-direction:column;gap:.45rem;font-size:.85rem"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-success" onclick="postLot()">🚀 Post to Marketplace</button>
+        <button class="btn btn-ghost" onclick="nextStep(2)">← Edit Privacy</button>
+      </div>
+    </div>
+
+    <!-- STEP 4 – Success -->
+    <div id="post-step-4" style="display:none">
+      <div class="success-screen">
+        <div class="success-icon">🎉</div>
+        <div class="success-title">Lot Posted Successfully!</div>
+        <div class="success-sub">Your digital lot is now live on the marketplace. Buyers can view it and place bids.</div>
+        <div class="lot-id-box" id="postedLotId">LOT-20260504-A7K2</div>
+        <div class="btn-row" style="justify-content:center">
+          <button class="btn btn-primary" onclick="viewPostedLot()">View My Lot →</button>
+          <button class="btn btn-ghost" onclick="resetPost()">Post Another Lot</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /view-post -->
+
+  <!-- ═══════════════ VIEW: MARKETPLACE ═══════════════ -->
+  <div class="view" id="view-market">
+    <div class="section-title">Live Marketplace
+      <div class="section-sub">Active and recent auction lots</div>
+    </div>
+
+    <div class="filter-bar">
+      <button class="filter-chip active" onclick="filterLots('all',this)">All</button>
+      <button class="filter-chip" onclick="filterLots('live',this)">🟢 Live</button>
+      <button class="filter-chip" onclick="filterLots('cod',this)">Cod</button>
+      <button class="filter-chip" onclick="filterLots('halibut',this)">Halibut</button>
+      <button class="filter-chip" onclick="filterLots('lobster',this)">Lobster</button>
+      <button class="filter-chip" onclick="filterLots('mackerel',this)">Mackerel</button>
+    </div>
+
+    <div class="listings-grid" id="listingsGrid"></div>
+  </div>
+
+</main>
+
+<!-- ─────────────────── BID MODAL ─────────────────── -->
+<div class="overlay" id="bidOverlay" onclick="closeBidModal(event)">
+  <div class="modal" id="bidModal">
+    <div class="modal-title">
+      <button class="modal-close" onclick="closeBidModal()">✕</button>
+      Place a Bid
+    </div>
+    <div class="modal-detail" id="bidDetail"></div>
+    <div class="field" style="margin-bottom:.85rem">
+      <label>Your Bid (CAD $)</label>
+      <input type="number" id="bidAmount" style="font-size:1.05rem;" />
+    </div>
+    <div id="bidLocationNote" style="font-size:.8rem;color:var(--warn);margin-bottom:1rem"></div>
+    <div class="btn-row" style="margin-top:0">
+      <button class="btn btn-success" onclick="submitBid()">✓ Confirm Bid</button>
+      <button class="btn btn-ghost" onclick="closeBidModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────────── SCRIPTS ─────────────────── -->
+<script>
+// ─── State ───────────────────────────────────────────────
+const state = {
+  currentView: 'scan',
+  currentPostStep: 0,
+  gpsHidden: true,
+  listings: [],
+  activeLotId: null,
+  postedLot: null,
+};
+
+// ─── Sector definitions ──────────────────────────────────
+const SECTORS = {
+  'Sambro Sector':    { lat: 44.47, lng: -63.55, radius: 25 },
+  'Lahave Banks':     { lat: 44.12, lng: -63.80, radius: 30 },
+  'Eastern Shore':    { lat: 44.85, lng: -63.00, radius: 20 },
+  'St. Margarets Bay':{ lat: 44.62, lng: -64.05, radius: 18 },
+};
+
+// ─── Mock listings data ──────────────────────────────────
+const MOCK_LOTS = [
+  { id:'LOT-20260504-A7K2', title:'Fresh Atlantic Cod – 48pc Grade A+', species:'Cod',
+    qty:48, weight:127.4, size:62, grade:'A+', price:480, currency:'CAD',
+    increment:10, closesIn: 2*3600, sector:'Sambro Sector', gpsHidden:true,
+    exactCoords:'44°28\'12.4" N, 63°32\'47.1" W', status:'live',
+    description:'Prime Atlantic Cod caught on Sambro Bank. Immediately iced on-board.', photoSeed:1 },
+  { id:'LOT-20260504-B3M9', title:'Halibut Catch – 12 large, Grade A', species:'Halibut',
+    qty:12, weight:96.0, size:98, grade:'A', price:720, currency:'CAD',
+    increment:20, closesIn: 5*3600+22*60, sector:'Lahave Banks', gpsHidden:false,
+    exactCoords:'44°07\'03" N, 63°48\'19" W', status:'live',
+    description:'Large Atlantic Halibut, same-day catch.', photoSeed:2 },
+  { id:'LOT-20260503-C1P4', title:'Lobster – 30 units, 1.2 kg avg', species:'Lobster',
+    qty:30, weight:36.0, size:0, grade:'A+', price:540, currency:'CAD',
+    increment:15, closesIn: 0, sector:'St. Margarets Bay', gpsHidden:true,
+    exactCoords:'44°37\'51" N, 64°03\'10" W', status:'closed',
+    description:'Live lobster, Clearwater grade.', photoSeed:3 },
+  { id:'LOT-20260504-D8X1', title:'Atlantic Mackerel – 120 kg bulk', species:'Mackerel',
+    qty:200, weight:120.0, size:32, grade:'B+', price:180, currency:'CAD',
+    increment:5,  closesIn: 11*3600+40*60, sector:'Eastern Shore', gpsHidden:false,
+    exactCoords:'44°51\'15" N, 63°00\'42" W', status:'live',
+    description:'Bulk mackerel for processing or direct sale.', photoSeed:4 },
+  { id:'LOT-20260504-E2Q7', title:'Snow Crab – 25 units Grade A', species:'Crab',
+    qty:25, weight:50.0, size:0, grade:'A', price:625, currency:'CAD',
+    increment:25, closesIn: 9*3600, sector:'Sambro Sector', gpsHidden:true,
+    exactCoords:'44°30\'01" N, 63°28\'58" W', status:'live',
+    description:'Freshly trapped snow crab from Sambro area.', photoSeed:5 },
+];
+
+// ─── Colour palettes for fake fish photos ────────────────
+const FISH_PALETTES = [
+  ['#0f3460','#1a6b8a','#5eb3c4','#c8eef5','#d4a35a'],
+  ['#1b4332','#2d6a4f','#74c69d','#b7e4c7','#c8a87a'],
+  ['#3d0b00','#6d1a0b','#c45c3a','#f0a07a','#f7d8c0'],
+  ['#1c1c3c','#2e3571','#5163ab','#9dacd8','#e8c4f0'],
+  ['#0a2b1e','#144d36','#2e8b57','#7cc89a','#d4edda'],
+];
+
+// ─── Canvas helpers ──────────────────────────────────────
+function drawFishPhoto(canvas, seed, wide = false) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const pal = FISH_PALETTES[(seed - 1) % FISH_PALETTES.length];
+  // Background gradient
+  const bg = ctx.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0, pal[0]); bg.addColorStop(1, pal[1]);
+  ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+  // Fish silhouette
+  ctx.save();
+  const cx = w * (.3 + (seed%3)*.15), cy = h*.5;
+  const fw = w * (wide ? .55 : .5), fh = h*.3;
+  ctx.fillStyle = pal[3]; ctx.globalAlpha = .9;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, fw*.6, fh*.5, (seed%5-2)*.1, 0, Math.PI*2);
+  ctx.fill();
+  // Tail fin
+  ctx.beginPath();
+  ctx.moveTo(cx + fw*.55, cy);
+  ctx.lineTo(cx + fw*.85, cy - fh*.4);
+  ctx.lineTo(cx + fw*.85, cy + fh*.4);
+  ctx.closePath(); ctx.fill();
+  // Eye
+  ctx.fillStyle = '#111'; ctx.globalAlpha = 1;
+  ctx.beginPath(); ctx.arc(cx - fw*.25, cy - fh*.05, Math.max(2,fh*.12), 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+  // Water shimmer lines
+  ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1;
+  for(let i=0;i<5;i++){
+    ctx.beginPath(); ctx.moveTo(0, h*(.2+i*.15));
+    ctx.bezierCurveTo(w*.25, h*(.18+i*.15), w*.75, h*(.22+i*.15), w, h*(.2+i*.15));
+    ctx.stroke();
+  }
+  // Label text
+  const labels = ['Top view','Port side','Starboard','Close-up','Haul net','Ice bed'];
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, h-16, w, 16);
+  ctx.fillStyle = pal[2]; ctx.font = `${Math.max(8,h*.12)}px monospace`;
+  ctx.textAlign = 'left'; ctx.fillText(labels[(seed + Math.floor(wide?2:0)) % labels.length], 4, h-4);
+}
+
+function drawMiniMap(canvas, lat, lng, hidden) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const bg = ctx.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0,'#0d2137'); bg.addColorStop(1,'#0a3050');
+  ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+  // Grid
+  ctx.strokeStyle = 'rgba(0,200,255,.1)'; ctx.lineWidth = .5;
+  for(let x=0;x<w;x+=16){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for(let y=0;y<h;y+=16){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  // Land mass hint
+  ctx.fillStyle = 'rgba(0,180,100,.12)';
+  ctx.beginPath(); ctx.moveTo(w*.6,0); ctx.lineTo(w,0); ctx.lineTo(w,h*.4);
+  ctx.bezierCurveTo(w*.7,h*.3,w*.5,h*.1,w*.6,0); ctx.fill();
+  if(!hidden){
+    // Exact pin
+    ctx.fillStyle = '#ff5252'; ctx.globalAlpha = .9;
+    ctx.beginPath(); ctx.arc(w*.4, h*.55, 4, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#ff5252'; ctx.lineWidth=1.5; ctx.globalAlpha=.4;
+    ctx.beginPath(); ctx.arc(w*.4, h*.55, 9, 0, Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#fff'; ctx.font='7px monospace'; ctx.textAlign='center';
+    ctx.fillText('EXACT',w*.4,h*.55+15);
+  } else {
+    // Sector circle
+    ctx.strokeStyle='#ffab40'; ctx.lineWidth=1.5; ctx.globalAlpha=.6;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.arc(w*.4, h*.5, h*.3, 0, Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,171,64,.1)';
+    ctx.beginPath(); ctx.arc(w*.4, h*.5, h*.3, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#ffab40'; ctx.font='7px monospace'; ctx.textAlign='center';
+    ctx.fillText('SECTOR',w*.4,h*.5+3);
+  }
+}
+
+function drawSectorMap(canvas, hidden) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  // Background ocean
+  const bg = ctx.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'#0a1e35'); bg.addColorStop(1,'#071428');
+  ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+  // Grid
+  ctx.strokeStyle = 'rgba(0,200,255,.06)'; ctx.lineWidth = .5;
+  for(let x=0;x<w;x+=24){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for(let y=0;y<h;y+=24){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  // Nova Scotia coastline (simplified)
+  ctx.fillStyle = 'rgba(40,100,60,.25)'; ctx.strokeStyle = 'rgba(40,140,70,.4)'; ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(w*.5,0); ctx.lineTo(w,0); ctx.lineTo(w, h*.35);
+  ctx.bezierCurveTo(w*.85,h*.25, w*.7,h*.2, w*.6,h*.28);
+  ctx.bezierCurveTo(w*.55,h*.32, w*.5,h*.28, w*.45,h*.3);
+  ctx.bezierCurveTo(w*.38,h*.32, w*.35,h*.22, w*.3,h*.18);
+  ctx.lineTo(w*.5,0);
+  ctx.fill(); ctx.stroke();
+  // Sector zones
+  const zones = [
+    { label:'Sambro Sector', cx:w*.35, cy:h*.55, r:h*.18, color:'rgba(0,200,255,.15)', stroke:'#00c8ff', active:true },
+    { label:'Lahave Banks', cx:w*.2, cy:h*.7, r:h*.12, color:'rgba(0,200,100,.1)', stroke:'#00c864' },
+    { label:'Eastern Shore', cx:w*.7, cy:h*.52, r:h*.1, color:'rgba(255,171,64,.1)', stroke:'#ffab40' },
+    { label:"St. Margarets", cx:w*.22, cy:h*.48, r:h*.09, color:'rgba(180,100,255,.1)', stroke:'#b464ff' },
+  ];
+  zones.forEach(z=>{
+    ctx.fillStyle = z.color; ctx.strokeStyle = z.stroke; ctx.lineWidth = 1.2;
+    ctx.setLineDash(z.active ? [] : [4,4]);
+    ctx.beginPath(); ctx.arc(z.cx, z.cy, z.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = z.stroke; ctx.font = `bold ${Math.max(9,h*.035)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(z.label, z.cx, z.cy + z.r + 13);
+  });
+  // Pin
+  if(!hidden){
+    const px = w*.38, py = h*.52;
+    ctx.fillStyle='#ff5252'; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.globalAlpha=.9;
+    ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha=.3; ctx.strokeStyle='#ff5252'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+}
+
+// ─── Navigation ──────────────────────────────────────────
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('nav-'+v).classList.add('active');
+  state.currentView = v;
+  if(v === 'market') renderListings();
+  if(v === 'post') { nextStep(state.currentPostStep); updatePreview(); }
+}
+
+// ─── Stepper ─────────────────────────────────────────────
+function nextStep(n) {
+  for(let i=0;i<5;i++){
+    const el = document.getElementById('post-step-'+i);
+    if(el) el.style.display = (i===n)?'block':'none';
+  }
+  for(let i=0;i<4;i++){
+    const dot = document.getElementById('step-'+i);
+    if(!dot) continue;
+    dot.classList.remove('active','done');
+    if(i < n) dot.classList.add('done');
+    else if(i === n) dot.classList.add('active');
+  }
+  state.currentPostStep = n;
+  if(n===2) { updatePrivacy(); renderSectorMap(); }
+  if(n===3) renderReview();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ─── Photo reels ─────────────────────────────────────────
+function buildPhotoReel(containerId) {
+  const container = document.getElementById(containerId);
+  if(!container) return;
+  container.innerHTML = '';
+  for(let i=1;i<=6;i++){
+    const wrap = document.createElement('div');
+    wrap.className = 'scan-photo';
+    const cv = document.createElement('canvas');
+    cv.width = 220; cv.height = 160;
+    wrap.appendChild(cv);
+    const lbl = document.createElement('div');
+    lbl.className = 'photo-label';
+    lbl.textContent = ['Top','Port','Star','Close','Haul','Ice'][i-1]+' #'+i;
+    wrap.appendChild(lbl);
+    container.appendChild(wrap);
+    drawFishPhoto(cv, i, i%2===0);
+  }
+}
+
+// ─── Mini map ────────────────────────────────────────────
+function buildMiniMap(containerId, hidden) {
+  const container = document.getElementById(containerId);
+  if(!container) return;
+  container.innerHTML = '';
+  const cv = document.createElement('canvas');
+  cv.width = 120; cv.height = 80;
+  container.appendChild(cv);
+  drawMiniMap(cv, 44.47, -63.55, hidden);
+}
+
+// ─── Sector map (large) ──────────────────────────────────
+function renderSectorMap() {
+  const container = document.getElementById('sectorMapContainer');
+  if(!container) return;
+  container.innerHTML = '';
+  const cv = document.createElement('canvas');
+  cv.width = 640; cv.height = 260;
+  cv.style.cssText = 'width:100%;height:auto;display:block;';
+  container.appendChild(cv);
+  drawSectorMap(cv, state.gpsHidden);
+}
+
+// ─── Privacy toggle ──────────────────────────────────────
+function updatePrivacy() {
+  const hidden = document.getElementById('gps-hide').checked;
+  state.gpsHidden = hidden;
+  const badge = document.getElementById('privacy-badge');
+  const desc  = document.getElementById('privacy-desc');
+  const buyerView = document.getElementById('buyer-location-view');
+  if(hidden){
+    badge.textContent = 'Hidden';
+    badge.className = 'privacy-badge badge-hidden';
+    desc.textContent = 'Exact GPS will be revealed only after a deal is closed and payment confirmed.';
+    buyerView.innerHTML = `<span style="color:var(--warn)">📍 Sambro Sector</span>
+      <span style="color:var(--muted);font-size:.78rem"> (approx. 25 km radius)</span>`;
+  } else {
+    badge.textContent = 'Visible';
+    badge.className = 'privacy-badge badge-visible';
+    desc.textContent = 'Buyers can see your exact GPS coordinates on the listing.';
+    buyerView.innerHTML = `<span style="color:var(--success)">📍 44°28'12.4" N, 63°32'47.1" W</span>
+      <span style="color:var(--muted);font-size:.78rem"> (exact)</span>`;
+  }
+  buildMiniMap('miniMap2', hidden);
+  renderSectorMap();
+  updatePreview();
+}
+
+// ─── Duration helpers ────────────────────────────────────
+function setDuration(val, unit, btn) {
+  document.getElementById('f-duration').value = val;
+  document.getElementById('f-dur-unit').value = unit;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  updatePreview();
+}
+
+function updateDuration() { updatePreview(); }
+
+function getHours() {
+  const v = parseFloat(document.getElementById('f-duration').value) || 2;
+  const u = document.getElementById('f-dur-unit').value;
+  return u === 'days' ? v * 24 : v;
+}
+
+// ─── Preview updater ─────────────────────────────────────
+function updatePreview() {
+  const hours = getHours();
+  const closes = new Date(Date.now() + hours * 3600000);
+  const closesEl = document.getElementById('closes-at');
+  if(closesEl) closesEl.textContent =
+    `Auction closes at: ${closes.toUTCString().replace(' GMT','')} UTC`;
+}
+
+// ─── Review / lot preview ────────────────────────────────
+function renderReview() {
+  const species   = document.getElementById('f-species').value || 'Atlantic Cod';
+  const qty       = document.getElementById('f-qty').value || '48';
+  const weight    = document.getElementById('f-weight').value || '127.4';
+  const title     = document.getElementById('f-title').value || 'Fresh Atlantic Cod';
+  const price     = document.getElementById('f-price').value || '480';
+  const reserve   = document.getElementById('f-reserve').value;
+  const increment = document.getElementById('f-increment').value || '10';
+  const currency  = document.getElementById('f-currency').value || 'CAD';
+  const hours     = getHours();
+  const closes    = new Date(Date.now() + hours*3600000);
+  const hidden    = state.gpsHidden;
+  const location  = hidden ? 'Sambro Sector (approx.)' : '44°28\'12.4" N, 63°32\'47.1" W';
+
+  const rows = [
+    ['Lot Title', title],
+    ['Species', species],
+    ['Quantity', qty + ' fish'],
+    ['Weight', weight + ' kg'],
+    ['Quality', 'Grade A+'],
+    ['Starting Bid', currency + ' $' + price],
+    reserve ? ['Reserve Price', currency + ' $' + reserve + ' (hidden)'] : null,
+    ['Min Increment', currency + ' $' + increment],
+    ['Auction Duration', hours < 24 ? hours+'h' : (hours/24)+'d'],
+    ['Closes At', closes.toUTCString().slice(0,25) + ' UTC'],
+    ['Location', location],
+    ['GPS Privacy', hidden ? 'Hidden until deal closed' : 'Exact (visible to buyers)'],
+    ['Scan Photos', '6 images bundled'],
+  ].filter(Boolean);
+
+  const grid = document.getElementById('lotPreviewGrid');
+  if(!grid) return;
+  grid.innerHTML = rows.map(([k,v])=>
+    `<span class="lot-key">${k}</span><span class="lot-val${k==='Starting Bid'?' price':k==='Location'&&hidden?' warn':''}">${v}</span>`
+  ).join('');
+
+  buildPhotoReel('reviewPhotoReel');
+
+  // Checklist
+  const checks = [
+    { label: 'Catch details filled', ok: species && qty && weight },
+    { label: 'Lot title set', ok: title.length > 3 },
+    { label: 'Starting price set', ok: parseFloat(price) > 0 },
+    { label: 'Auction duration set', ok: hours >= 1 },
+    { label: 'Scan photos attached (6)', ok: true },
+    { label: 'GPS location packaged', ok: true },
+    { label: 'Privacy setting configured', ok: true },
+  ];
+  const cl = document.getElementById('checklist');
+  if(cl) cl.innerHTML = checks.map(c=>
+    `<div style="display:flex;align-items:center;gap:.5rem">
+      <span style="color:${c.ok?'var(--success)':'var(--danger)'}">
+        ${c.ok?'✓':'✗'}
+      </span>
+      <span style="${c.ok?'':'color:var(--danger)'}">${c.label}</span>
+    </div>`
+  ).join('');
+}
+
+// ─── Post lot ────────────────────────────────────────────
+function postLot() {
+  const species   = document.getElementById('f-species').value || 'Atlantic Cod';
+  const qty       = parseInt(document.getElementById('f-qty').value) || 48;
+  const weight    = parseFloat(document.getElementById('f-weight').value) || 127.4;
+  const title     = document.getElementById('f-title').value || 'Fresh Atlantic Cod';
+  const price     = parseFloat(document.getElementById('f-price').value) || 480;
+  const currency  = document.getElementById('f-currency').value || 'CAD';
+  const hours     = getHours();
+  const hidden    = state.gpsHidden;
+  const id = 'LOT-'+new Date().toISOString().slice(0,10).replace(/-/g,'')
+           + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+
+  const lot = {
+    id, title, species, qty, weight, size: 62, grade: 'A+',
+    price, currency, increment: parseInt(document.getElementById('f-increment').value)||10,
+    closesIn: hours * 3600, sector: 'Sambro Sector', gpsHidden: hidden,
+    exactCoords: '44°28\'12.4" N, 63°32\'47.1" W',
+    status: 'live', description: document.getElementById('f-desc').value,
+    photoSeed: Math.ceil(Math.random()*5),
+  };
+
+  MOCK_LOTS.unshift(lot);
+  state.postedLot = lot;
+
+  document.getElementById('postedLotId').textContent = id;
+
+  for(let i=0;i<4;i++){
+    const el = document.getElementById('post-step-'+i);
+    if(el) el.style.display='none';
+  }
+  document.getElementById('post-step-4').style.display = 'block';
+  for(let i=0;i<4;i++){
+    const dot = document.getElementById('step-'+i);
+    if(dot) dot.classList.replace('active','done') || dot.classList.add('done');
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function viewPostedLot() {
+  showView('market');
+}
+
+function resetPost() {
+  state.currentPostStep = 0;
+  document.getElementById('post-step-4').style.display='none';
+  for(let i=0;i<4;i++){
+    const dot = document.getElementById('step-'+i);
+    if(dot){ dot.classList.remove('active','done'); }
+  }
+  showView('scan');
+}
+
+// ─── Listings renderer ───────────────────────────────────
+let currentFilter = 'all';
+function filterLots(f, btn){
+  currentFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  renderListings();
+}
+
+function renderListings() {
+  const grid = document.getElementById('listingsGrid');
+  if(!grid) return;
+  let lots = [...MOCK_LOTS];
+  if(currentFilter==='live') lots = lots.filter(l=>l.status==='live');
+  else if(currentFilter!=='all') lots = lots.filter(l=>l.species.toLowerCase()===currentFilter);
+
+  grid.innerHTML='';
+  lots.forEach(lot => {
+    const card = document.createElement('div');
+    card.className = 'lot-card';
+    card.onclick = () => openBidModal(lot.id);
+
+    const thumb = document.createElement('div');
+    thumb.className = 'lot-thumb';
+    const cv = document.createElement('canvas');
+    cv.width = 280; cv.height = 130;
+    thumb.appendChild(cv);
+    drawFishPhoto(cv, lot.photoSeed, true);
+
+    const badgeEl = document.createElement('div');
+    badgeEl.className = 'lot-badge ' + (lot.status==='live'?'badge-live':'badge-closed');
+    badgeEl.textContent = lot.status==='live'?'● LIVE':'CLOSED';
+    thumb.appendChild(badgeEl);
+
+    const timerStr = lot.status==='live'?formatTimer(lot.closesIn):'—';
+    const locStr = lot.gpsHidden
+      ? `<span class="loc-icon">🌐</span>${lot.sector} <span style="color:var(--warn);font-size:.7rem">(hidden)</span>`
+      : `<span class="loc-icon">📍</span>${lot.exactCoords}`;
+
+    card.innerHTML='';
+    card.appendChild(thumb);
+    card.insertAdjacentHTML('beforeend',`
+      <div class="lot-body">
+        <div class="lot-name">${lot.title}</div>
+        <div class="lot-meta">
+          <span>🐟 ${lot.species}</span>
+          <span>⚖ ${lot.weight} kg</span>
+          <span>🏅 ${lot.grade}</span>
+        </div>
+        <div class="lot-price-row">
+          <span class="lot-price">${lot.currency} $${lot.price.toLocaleString()}</span>
+          ${lot.status==='live'
+            ? `<span class="lot-timer">⏱ ${timerStr}</span>`
+            : `<span style="font-size:.78rem;color:var(--muted)">Auction ended</span>`}
+        </div>
+        <div class="lot-location">${locStr}</div>
+      </div>
+    `);
+    grid.appendChild(card);
+  });
+
+  // Tick timers every second
+  clearInterval(window._timerInterval);
+  window._timerInterval = setInterval(() => {
+    MOCK_LOTS.forEach(l => { if(l.closesIn > 0) l.closesIn--; });
+    document.querySelectorAll('.lot-timer').forEach((el, idx) => {
+      const liveLots = lots.filter(l=>l.status==='live');
+      if(liveLots[idx]) el.textContent = '⏱ ' + formatTimer(liveLots[idx].closesIn);
+    });
+  }, 1000);
+}
+
+function formatTimer(secs) {
+  if(secs <= 0) return '00:00:00';
+  const h = Math.floor(secs/3600);
+  const m = Math.floor((secs%3600)/60);
+  const s = secs%60;
+  return [h,m,s].map(n=>String(n).padStart(2,'0')).join(':');
+}
+
+// ─── Bid modal ───────────────────────────────────────────
+function openBidModal(id) {
+  const lot = MOCK_LOTS.find(l=>l.id===id);
+  if(!lot || lot.status==='closed') return;
+  state.activeLotId = id;
+  document.getElementById('bidDetail').innerHTML=`
+    <strong>${lot.title}</strong><br>
+    Starting bid: <strong>${lot.currency} $${lot.price}</strong> &nbsp;|&nbsp;
+    Min increment: <strong>$${lot.increment}</strong><br>
+    Closes in: <strong>${formatTimer(lot.closesIn)}</strong>
+  `;
+  document.getElementById('bidAmount').value = lot.price + lot.increment;
+  document.getElementById('bidLocationNote').textContent = lot.gpsHidden
+    ? '📍 Exact catch location will be shared after deal closes.'
+    : `📍 Catch location: ${lot.exactCoords}`;
+  document.getElementById('bidOverlay').classList.add('open');
+}
+
+function closeBidModal(e) {
+  if(e && e.target !== document.getElementById('bidOverlay')) return;
+  document.getElementById('bidOverlay').classList.remove('open');
+  state.activeLotId = null;
+}
+
+function submitBid() {
+  const lot = MOCK_LOTS.find(l=>l.id===state.activeLotId);
+  const bid = parseFloat(document.getElementById('bidAmount').value);
+  if(!lot) return;
+  if(bid < lot.price + lot.increment){
+    alert(`Minimum bid is ${lot.currency} $${lot.price + lot.increment}`);
+    return;
+  }
+  lot.price = bid;
+  document.getElementById('bidOverlay').classList.remove('open');
+  renderListings();
+}
+
+function rescan() {
+  alert('Rescanning catch… (demo: scan data unchanged)');
+}
+
+// ─── Init ────────────────────────────────────────────────
+(function init(){
+  buildPhotoReel('photoReel');
+  buildPhotoReel('postPhotoReel');
+  buildMiniMap('miniMap', false);
+  buildMiniMap('miniMap2', true);
+  updatePreview();
+  updatePrivacy();
+})();
+</script>
+</body>
+</html>
