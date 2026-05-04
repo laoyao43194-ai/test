@@ -1,0 +1,16 @@
+{
+  "name": "delivery-timer-backend",
+  "version": "1.0.0",
+  "description": "Delivery Timer backend for fisherman-buyer marketplace",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "uuid": "^9.0.0",
+    "ws": "^8.16.0"
+  }
+}
