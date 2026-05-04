@@ -2,18 +2,24 @@
 <html lang="zh">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>COUNTDOWN // SYSTEM</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>倒计时 · 渔民版</title>
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --cyan:   #00f5ff;
-      --green:  #39ff14;
-      --red:    #ff2d55;
-      --dim:    rgba(0, 245, 255, 0.15);
-      --glow:   0 0 8px #00f5ff, 0 0 20px #00f5ff55;
-      --glow-g: 0 0 8px #39ff14, 0 0 20px #39ff1455;
+      --cyan:     #00f5ff;
+      --green:    #39ff14;
+      --red:      #ff2d55;
+      --orange:   #ff9900;
+      --yellow:   #ffe600;
+      --dim:      rgba(0, 245, 255, 0.15);
+      --glow:     0 0 10px #00f5ff, 0 0 28px #00f5ff66;
+      --glow-g:   0 0 10px #39ff14, 0 0 28px #39ff1466;
+      --glow-r:   0 0 10px #ff2d55, 0 0 28px #ff2d5566;
+      --glow-o:   0 0 10px #ff9900, 0 0 28px #ff990066;
+      /* touch target minimum: 72px */
+      --btn-min:  72px;
     }
 
     html, body {
@@ -22,6 +28,8 @@
       overflow: hidden;
       font-family: 'Courier New', Courier, monospace;
       color: var(--cyan);
+      /* Prevent double-tap zoom interfering with button taps */
+      touch-action: manipulation;
     }
 
     /* ── Canvas layer ── */
@@ -32,10 +40,8 @@
       position: fixed; inset: 0; z-index: 1; pointer-events: none;
       background: repeating-linear-gradient(
         0deg,
-        transparent,
-        transparent 2px,
-        rgba(0,0,0,.18) 2px,
-        rgba(0,0,0,.18) 4px
+        transparent, transparent 3px,
+        rgba(0,0,0,.15) 3px, rgba(0,0,0,.15) 6px
       );
     }
 
@@ -45,49 +51,50 @@
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
       width: 100%; height: 100%;
-      gap: 28px;
+      gap: clamp(12px, 2.2vh, 22px);
+      padding: 12px;
+      overflow-y: auto;
     }
 
-    /* header */
+    /* ── Header ── */
     .header {
       text-align: center;
-      letter-spacing: .5em;
+      letter-spacing: .35em;
       text-transform: uppercase;
     }
     .header .title {
-      font-size: clamp(1rem, 3vw, 1.6rem);
+      font-size: clamp(1.5rem, 5vw, 2.4rem);
       color: var(--green);
       text-shadow: var(--glow-g);
+      font-weight: 700;
       animation: blink-title 4s steps(1) infinite;
     }
     .header .subtitle {
       margin-top: 6px;
-      font-size: clamp(.55rem, 1.5vw, .8rem);
-      color: rgba(57,255,20,.55);
-      letter-spacing: .35em;
+      font-size: clamp(.8rem, 2.2vw, 1.1rem);
+      color: rgba(57,255,20,.6);
+      letter-spacing: .25em;
     }
 
-    /* grid frame */
+    /* ── Clock frame ── */
     .clock-frame {
       position: relative;
-      display: flex; gap: clamp(10px, 2.5vw, 28px);
+      display: flex; gap: clamp(8px, 2vw, 20px);
       align-items: flex-end;
-      padding: 24px 32px 20px;
-      border: 1px solid rgba(0,245,255,.3);
-      box-shadow: 0 0 0 1px rgba(0,245,255,.06), inset 0 0 60px rgba(0,245,255,.04);
+      padding: clamp(16px,2.5vw,28px) clamp(20px,3vw,36px) clamp(14px,2vw,24px);
+      border: 2px solid rgba(0,245,255,.4);
+      box-shadow: 0 0 0 1px rgba(0,245,255,.08), inset 0 0 60px rgba(0,245,255,.05);
     }
-    /* corner brackets */
     .clock-frame::before,
     .clock-frame::after {
       content: '';
       position: absolute;
-      width: 18px; height: 18px;
-      border-color: var(--cyan);
-      border-style: solid;
+      width: 22px; height: 22px;
+      border-color: var(--cyan); border-style: solid;
       box-shadow: var(--glow);
     }
-    .clock-frame::before { top: -2px; left: -2px;  border-width: 2px 0 0 2px; }
-    .clock-frame::after  { bottom: -2px; right: -2px; border-width: 0 2px 2px 0; }
+    .clock-frame::before { top: -2px;    left: -2px;  border-width: 3px 0 0 3px; }
+    .clock-frame::after  { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; }
 
     /* digit unit */
     .unit { display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -95,21 +102,21 @@
     .digit-box {
       position: relative;
       display: flex; align-items: center; justify-content: center;
-      width: clamp(64px, 12vw, 120px);
-      height: clamp(80px, 15vw, 150px);
-      border: 1px solid rgba(0,245,255,.25);
-      background: rgba(0,245,255,.04);
+      width:  clamp(72px, 14vw, 140px);
+      height: clamp(88px, 17vw, 170px);
+      border: 2px solid rgba(0,245,255,.3);
+      background: rgba(0,245,255,.05);
       overflow: hidden;
     }
     .digit-box::before {
       content: '';
       position: absolute; left: 0; right: 0; top: 50%;
-      height: 1px; background: rgba(0,245,255,.15);
+      height: 1px; background: rgba(0,245,255,.18);
     }
 
     .digit {
-      font-size: clamp(2.8rem, 8vw, 6rem);
-      font-weight: 700;
+      font-size: clamp(3.4rem, 10vw, 7.5rem);
+      font-weight: 900;
       line-height: 1;
       color: var(--cyan);
       text-shadow: var(--glow);
@@ -121,113 +128,214 @@
     .digit.flip { animation: flip-in .18s ease-out; }
 
     .label {
-      font-size: clamp(.45rem, 1.2vw, .7rem);
+      font-size: clamp(.65rem, 1.8vw, 1rem);
+      font-weight: 700;
       letter-spacing: .4em;
-      color: rgba(0,245,255,.5);
+      color: rgba(0,245,255,.65);
       text-transform: uppercase;
     }
 
     /* separator colon */
     .sep {
       align-self: center;
-      margin-bottom: 30px;
-      display: flex; flex-direction: column; gap: 10px;
+      margin-bottom: 34px;
+      display: flex; flex-direction: column; gap: 12px;
     }
     .sep span {
       display: block;
-      width: clamp(5px, 1vw, 8px); height: clamp(5px, 1vw, 8px);
+      width: clamp(7px, 1.2vw, 11px); height: clamp(7px, 1.2vw, 11px);
       border-radius: 50%;
       background: var(--cyan);
       box-shadow: var(--glow);
       animation: pulse-dot 1s ease-in-out infinite alternate;
     }
 
-    /* progress bar */
+    /* ── Progress bar ── */
     .progress-wrap {
-      width: clamp(200px, 55vw, 560px);
-      display: flex; flex-direction: column; gap: 6px;
+      width: clamp(240px, 70vw, 620px);
+      display: flex; flex-direction: column; gap: 8px;
     }
     .progress-meta {
       display: flex; justify-content: space-between;
-      font-size: clamp(.5rem, 1.2vw, .65rem);
-      color: rgba(0,245,255,.5);
-      letter-spacing: .2em;
+      font-size: clamp(.7rem, 1.6vw, .9rem);
+      font-weight: 700;
+      color: rgba(0,245,255,.65);
+      letter-spacing: .18em;
     }
     .progress-track {
-      height: 4px;
+      height: 8px;
       background: rgba(0,245,255,.1);
-      border: 1px solid rgba(0,245,255,.2);
+      border: 2px solid rgba(0,245,255,.25);
       position: relative; overflow: hidden;
     }
     .progress-fill {
       height: 100%;
       background: linear-gradient(90deg, #00f5ff, #39ff14);
-      box-shadow: 0 0 8px #00f5ff;
+      box-shadow: 0 0 10px #00f5ff;
       transition: width .5s linear;
       position: relative;
     }
     .progress-fill::after {
       content: '';
-      position: absolute; right: -1px; top: -2px;
-      width: 3px; height: 8px;
+      position: absolute; right: -1px; top: -3px;
+      width: 4px; height: 12px;
       background: #fff;
-      box-shadow: 0 0 6px #fff;
+      box-shadow: 0 0 8px #fff;
     }
 
-    /* target date picker */
+    /* ── Target picker ── */
     .controls {
-      display: flex; align-items: center; gap: 12px;
+      display: flex; align-items: stretch; gap: 10px;
       flex-wrap: wrap; justify-content: center;
+      width: 100%; max-width: 680px;
     }
     .controls label {
-      font-size: clamp(.5rem, 1.3vw, .7rem);
-      letter-spacing: .25em;
-      color: rgba(0,245,255,.6);
+      align-self: center;
+      font-size: clamp(.85rem, 2vw, 1.1rem);
+      font-weight: 700;
+      letter-spacing: .2em;
+      color: rgba(0,245,255,.7);
+      white-space: nowrap;
     }
     .controls input[type="datetime-local"] {
-      background: transparent;
-      border: 1px solid rgba(0,245,255,.35);
+      flex: 1 1 180px;
+      background: rgba(0,245,255,.07);
+      border: 2px solid rgba(0,245,255,.4);
       color: var(--cyan);
       font-family: inherit;
-      font-size: clamp(.6rem, 1.4vw, .75rem);
-      padding: 6px 10px;
+      font-size: clamp(1rem, 2.5vw, 1.3rem);
+      font-weight: 700;
+      padding: 14px 16px;
       outline: none;
       cursor: pointer;
-      letter-spacing: .1em;
+      letter-spacing: .08em;
       box-shadow: var(--glow);
       color-scheme: dark;
+      min-height: var(--btn-min);
+      border-radius: 4px;
     }
     .controls input:focus { border-color: var(--cyan); }
-    .controls button {
-      background: transparent;
-      border: 1px solid var(--green);
-      color: var(--green);
-      font-family: inherit;
-      font-size: clamp(.55rem, 1.3vw, .72rem);
-      letter-spacing: .3em;
-      padding: 6px 16px;
-      cursor: pointer;
-      text-transform: uppercase;
-      box-shadow: var(--glow-g);
-      transition: background .2s;
-    }
-    .controls button:hover { background: rgba(57,255,20,.12); }
 
-    /* status line */
+    /* ── Big action buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center; justify-content: center; gap: 10px;
+      min-height: var(--btn-min);
+      min-width: var(--btn-min);
+      padding: 14px 28px;
+      border: 3px solid;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: clamp(1.05rem, 2.6vw, 1.5rem);
+      font-weight: 900;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      cursor: pointer;
+      user-select: none;
+      transition: background .18s, transform .1s, box-shadow .18s;
+      -webkit-tap-highlight-color: transparent;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.96); }
+
+    /* SET button — primary green */
+    .btn-set {
+      background: rgba(57,255,20,.15);
+      border-color: var(--green);
+      color: var(--green);
+      box-shadow: var(--glow-g), inset 0 0 20px rgba(57,255,20,.08);
+    }
+    .btn-set:hover { background: rgba(57,255,20,.28); box-shadow: var(--glow-g), 0 0 40px #39ff1455; }
+
+    /* VOICE button — orange */
+    .btn-voice {
+      background: rgba(255,153,0,.15);
+      border-color: var(--orange);
+      color: var(--orange);
+      box-shadow: var(--glow-o), inset 0 0 20px rgba(255,153,0,.08);
+    }
+    .btn-voice:hover { background: rgba(255,153,0,.28); }
+    .btn-voice.listening {
+      background: rgba(255,153,0,.35);
+      box-shadow: var(--glow-o), 0 0 50px #ff990088;
+      animation: pulse-btn .7s ease-in-out infinite alternate;
+    }
+
+    /* RESET button — red */
+    .btn-reset {
+      background: rgba(255,45,85,.12);
+      border-color: var(--red);
+      color: var(--red);
+      box-shadow: var(--glow-r), inset 0 0 20px rgba(255,45,85,.06);
+    }
+    .btn-reset:hover { background: rgba(255,45,85,.28); }
+
+    /* row of action buttons */
+    .action-row {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: center;
+      width: 100%; max-width: 700px;
+    }
+    .action-row .btn { flex: 1 1 160px; }
+
+    /* ── Voice status ── */
+    .voice-status {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      min-height: 44px;
+      font-size: clamp(.8rem, 2vw, 1.05rem);
+      font-weight: 700;
+      letter-spacing: .18em;
+      color: var(--orange);
+      text-transform: uppercase;
+      text-shadow: var(--glow-o);
+      opacity: 0;
+      transition: opacity .3s;
+    }
+    .voice-status.visible { opacity: 1; }
+    .voice-status .mic-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: var(--glow-o);
+      animation: pulse-dot .6s ease-in-out infinite alternate;
+    }
+
+    /* voice hint panel */
+    .voice-hint {
+      font-size: clamp(.65rem, 1.5vw, .82rem);
+      letter-spacing: .12em;
+      color: rgba(255,153,0,.55);
+      text-align: center;
+      line-height: 1.8;
+      max-width: 560px;
+    }
+    .voice-hint strong { color: rgba(255,153,0,.85); font-weight: 700; }
+
+    /* ── Status line ── */
     .status {
-      font-size: clamp(.5rem, 1.2vw, .65rem);
-      letter-spacing: .35em;
-      color: rgba(0,245,255,.4);
+      font-size: clamp(.8rem, 2vw, 1.05rem);
+      font-weight: 700;
+      letter-spacing: .28em;
+      color: rgba(0,245,255,.55);
       text-transform: uppercase;
       animation: blink 2s steps(1) infinite;
+      text-align: center;
+      max-width: 90vw;
     }
-    .status.done { color: var(--red); text-shadow: 0 0 12px var(--red); animation: blink .4s steps(1) infinite; }
+    .status.done { color: var(--red); text-shadow: 0 0 18px var(--red); animation: blink .4s steps(1) infinite; }
 
     /* ── Keyframes ── */
-    @keyframes blink        { 50% { opacity: 0; } }
-    @keyframes blink-title  { 0%,96%{ opacity:1; } 97%,99%{ opacity:0; } 98%,100%{ opacity:1; } }
-    @keyframes pulse-dot    { from { opacity:.3; transform: scale(.7); } to { opacity:1; transform: scale(1); } }
-    @keyframes flip-in      { from { opacity:0; transform: scaleY(.4); } to { opacity:1; transform: scaleY(1); } }
+    @keyframes blink       { 50% { opacity: 0; } }
+    @keyframes blink-title { 0%,96%{ opacity:1; } 97%,99%{ opacity:0; } 98%,100%{ opacity:1; } }
+    @keyframes pulse-dot   { from { opacity:.3; transform: scale(.7); } to { opacity:1; transform: scale(1); } }
+    @keyframes flip-in     { from { opacity:0; transform: scaleY(.4); } to { opacity:1; transform: scaleY(1); } }
+    @keyframes pulse-btn   { from { box-shadow: var(--glow-o); } to { box-shadow: var(--glow-o), 0 0 60px #ff9900aa; } }
+
+    /* ── Responsive: phone portrait ── */
+    @media (max-width: 480px) {
+      .clock-frame { gap: 6px; padding: 12px 10px 10px; }
+      .action-row .btn { padding: 16px 18px; font-size: 1rem; }
+    }
   </style>
 </head>
 <body>
@@ -237,45 +345,41 @@
 
 <div id="app">
   <div class="header">
-    <div class="title">// COUNTDOWN SYSTEM //</div>
-    <div class="subtitle">QUANTUM TEMPORAL UNIT &nbsp;|&nbsp; v2.0.4</div>
+    <div class="title">// 倒计时 //</div>
+    <div class="subtitle">COUNTDOWN &nbsp;·&nbsp; FISHERMAN EDITION &nbsp;·&nbsp; v3.0</div>
   </div>
 
   <div class="clock-frame">
-    <!-- days -->
     <div class="unit">
       <div class="digit-box"><span class="digit" id="d-days">00</span></div>
-      <div class="label">DAYS</div>
+      <div class="label">天 / DAY</div>
     </div>
 
     <div class="sep"><span></span><span></span></div>
 
-    <!-- hours -->
     <div class="unit">
       <div class="digit-box"><span class="digit" id="d-hours">00</span></div>
-      <div class="label">HRS</div>
+      <div class="label">时 / HRS</div>
     </div>
 
     <div class="sep"><span></span><span></span></div>
 
-    <!-- minutes -->
     <div class="unit">
       <div class="digit-box"><span class="digit" id="d-mins">00</span></div>
-      <div class="label">MIN</div>
+      <div class="label">分 / MIN</div>
     </div>
 
     <div class="sep"><span></span><span></span></div>
 
-    <!-- seconds -->
     <div class="unit">
       <div class="digit-box"><span class="digit" id="d-secs">00</span></div>
-      <div class="label">SEC</div>
+      <div class="label">秒 / SEC</div>
     </div>
   </div>
 
   <div class="progress-wrap">
     <div class="progress-meta">
-      <span>ELAPSED</span>
+      <span>已过 ELAPSED</span>
       <span id="pct-label">0.00%</span>
     </div>
     <div class="progress-track">
@@ -283,13 +387,38 @@
     </div>
   </div>
 
+  <!-- Target picker + SET button -->
   <div class="controls">
-    <label>TARGET &gt;</label>
+    <label>目标时间 &gt;</label>
     <input type="datetime-local" id="target-input" />
-    <button id="set-btn">SET TARGET</button>
+    <button class="btn btn-set" id="set-btn">
+      ✓ 设置目标
+    </button>
   </div>
 
-  <div class="status" id="status-line">SYSTEM ARMED &nbsp;·&nbsp; AWAITING TARGET LOCK</div>
+  <!-- Voice + Reset row -->
+  <div class="action-row">
+    <button class="btn btn-voice" id="voice-btn">
+      🎤 语音指令
+    </button>
+    <button class="btn btn-reset" id="reset-btn">
+      ↺ 重置
+    </button>
+  </div>
+
+  <!-- Voice listening indicator -->
+  <div class="voice-status" id="voice-status">
+    <span class="mic-dot"></span>
+    <span id="voice-status-text">正在聆听…</span>
+  </div>
+
+  <!-- Voice command hints -->
+  <div class="voice-hint" id="voice-hint">
+    <strong>语音指令：</strong>
+    「<strong>设置 + 时间</strong>」「<strong>重置</strong>」「<strong>停止</strong>」「<strong>明天</strong>」「<strong>一小时后</strong>」「<strong>两小时后</strong>」
+  </div>
+
+  <div class="status" id="status-line">系统就绪 · 请设置目标时间</div>
 </div>
 
 <script>
@@ -300,14 +429,14 @@
   const canvas = document.getElementById('bg');
   const ctx    = canvas.getContext('2d');
 
-  const PARTICLE_COUNT = 220;
-  const CONNECTION_DIST = 130;
-  const SPEED_BASE = 0.28;
+  const PARTICLE_COUNT  = 180;
+  const CONNECTION_DIST = 120;
+  const SPEED_BASE      = 0.25;
 
   let W, H;
   const particles = [];
 
-  function resize () {
+  function resize() {
     W = canvas.width  = window.innerWidth;
     H = canvas.height = window.innerHeight;
   }
@@ -316,32 +445,27 @@
 
   class Particle {
     constructor() { this.reset(true); }
-
     reset(randomY = false) {
       this.x  = rand(0, W);
       this.y  = randomY ? rand(0, H) : rand(-20, -5);
-      this.vx = rand(-0.5, 0.5);
-      this.vy = rand(0.2, SPEED_BASE + 0.5);
+      this.vx = rand(-0.4, 0.4);
+      this.vy = rand(0.18, SPEED_BASE + 0.45);
       this.r  = rand(1.2, 2.8);
-      this.alpha = rand(0.35, 0.85);
-      /* hue: mostly cyan (185-195) with rare green (120) or white (0) flickers */
+      this.alpha = rand(0.3, 0.8);
       const roll = Math.random();
       this.hue = roll < .06 ? 120 : roll < .10 ? 0 : rand(182, 198);
       this.sat = this.hue === 0 ? 0 : 100;
       this.lit = this.hue === 0 ? 100 : 55;
     }
-
     update() {
       this.x += this.vx;
       this.y += this.vy;
-      /* subtle horizontal drift */
-      this.vx += rand(-0.008, 0.008);
-      this.vx  = Math.max(-0.6, Math.min(0.6, this.vx));
+      this.vx += rand(-0.007, 0.007);
+      this.vx  = Math.max(-0.55, Math.min(0.55, this.vx));
       if (this.y > H + 10) this.reset();
       if (this.x < -10) this.x = W + 5;
       if (this.x > W + 10) this.x = -5;
     }
-
     draw() {
       ctx.beginPath();
       ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
@@ -359,11 +483,11 @@
         const dy = particles[i].y - particles[j].y;
         const dist = Math.sqrt(dx*dx + dy*dy);
         if (dist < CONNECTION_DIST) {
-          const alpha = (1 - dist / CONNECTION_DIST) * 0.18;
+          const a = (1 - dist / CONNECTION_DIST) * 0.16;
           ctx.beginPath();
           ctx.moveTo(particles[i].x, particles[i].y);
           ctx.lineTo(particles[j].x, particles[j].y);
-          ctx.strokeStyle = `rgba(0,245,255,${alpha})`;
+          ctx.strokeStyle = `rgba(0,245,255,${a})`;
           ctx.lineWidth = 0.6;
           ctx.stroke();
         }
@@ -371,17 +495,12 @@
     }
   }
 
-  /* grid lines */
   function drawGrid() {
     ctx.strokeStyle = 'rgba(0,245,255,0.04)';
     ctx.lineWidth = 1;
     const step = 60;
-    for (let x = 0; x < W; x += step) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    }
-    for (let y = 0; y < H; y += step) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
+    for (let x = 0; x < W; x += step) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (let y = 0; y < H; y += step) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
   }
 
   function loop() {
@@ -402,25 +521,31 @@
    COUNTDOWN LOGIC
    ════════════════════════════════════════════ */
 (function () {
-  const dDays  = document.getElementById('d-days');
-  const dHours = document.getElementById('d-hours');
-  const dMins  = document.getElementById('d-mins');
-  const dSecs  = document.getElementById('d-secs');
-  const fill   = document.getElementById('prog-fill');
-  const pctLbl = document.getElementById('pct-label');
-  const status = document.getElementById('status-line');
-  const input  = document.getElementById('target-input');
-  const setBtn = document.getElementById('set-btn');
+  const dDays    = document.getElementById('d-days');
+  const dHours   = document.getElementById('d-hours');
+  const dMins    = document.getElementById('d-mins');
+  const dSecs    = document.getElementById('d-secs');
+  const fill     = document.getElementById('prog-fill');
+  const pctLbl   = document.getElementById('pct-label');
+  const statusEl = document.getElementById('status-line');
+  const input    = document.getElementById('target-input');
+  const setBtn   = document.getElementById('set-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const voiceBtn = document.getElementById('voice-btn');
+  const voiceSt  = document.getElementById('voice-status');
+  const voiceStTx= document.getElementById('voice-status-text');
+  const voiceHint= document.getElementById('voice-hint');
 
   /* default: 24 hours from now */
   const defaultTarget = new Date(Date.now() + 24 * 3600 * 1000);
   input.value = toLocalISO(defaultTarget);
 
-  let targetTs  = defaultTarget.getTime();
-  let originTs  = Date.now();
+  let targetTs = defaultTarget.getTime();
+  let originTs = Date.now();
+  let tickTimer = null;
 
   function toLocalISO(d) {
-    const pad = n => String(n).padStart(2,'0');
+    const pad = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
@@ -429,7 +554,7 @@
   function setDigit(el, val) {
     if (el.textContent !== val) {
       el.classList.remove('flip');
-      void el.offsetWidth; /* reflow to restart animation */
+      void el.offsetWidth;
       el.textContent = val;
       el.classList.add('flip');
     }
@@ -444,14 +569,14 @@
       setDigit(dHours, '00');
       setDigit(dMins,  '00');
       setDigit(dSecs,  '00');
-      fill.style.width = '100%';
+      fill.style.width   = '100%';
       pctLbl.textContent = '100.00%';
-      status.textContent = '// TARGET REACHED — SEQUENCE COMPLETE //';
-      status.classList.add('done');
+      statusEl.textContent = '// 时间到 — 目标已达成 //';
+      statusEl.classList.add('done');
       return;
     }
 
-    status.classList.remove('done');
+    statusEl.classList.remove('done');
 
     const totalSec = Math.floor(diff / 1000);
     const days  = Math.floor(totalSec / 86400);
@@ -464,21 +589,33 @@
     setDigit(dMins,  pad2(mins));
     setDigit(dSecs,  pad2(secs));
 
-    /* progress */
     const total   = targetTs - originTs;
     const elapsed = now - originTs;
     const pct     = total > 0 ? Math.min(100, (elapsed / total) * 100) : 0;
     fill.style.width   = pct.toFixed(2) + '%';
     pctLbl.textContent = pct.toFixed(2) + '%';
 
-    /* status line flickers with remaining info */
-    const tick1s = Math.floor(now / 1000) % 8;
-    if (tick1s < 4) {
-      status.textContent = `TRACKING TARGET &nbsp;·&nbsp; T-MINUS ${pad2(days)}:${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
+    const t = Math.floor(now / 1000) % 8;
+    if (t < 4) {
+      statusEl.textContent = `追踪中 · T-${pad2(days)}:${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
     } else {
-      const remaining = (diff / 1000).toFixed(0);
-      status.textContent = `TOTAL REMAINING &nbsp;·&nbsp; ${Number(remaining).toLocaleString()} SECONDS`;
+      statusEl.textContent = `剩余 · ${Number((diff/1000).toFixed(0)).toLocaleString()} 秒`;
     }
+  }
+
+  function applyTarget(ts) {
+    targetTs = ts;
+    originTs = Date.now();
+    input.value = toLocalISO(new Date(ts));
+    clearInterval(tickTimer);
+    tick();
+    tickTimer = setInterval(tick, 1000);
+  }
+
+  function resetCountdown() {
+    const d = new Date(Date.now() + 24 * 3600 * 1000);
+    applyTarget(d.getTime());
+    showVoiceFeedback('已重置 — 24小时后');
   }
 
   setBtn.addEventListener('click', () => {
@@ -486,16 +623,209 @@
     if (!v) return;
     const d = new Date(v);
     if (isNaN(d.getTime())) return;
-    targetTs = d.getTime();
-    originTs = Date.now();
-    tick();
+    applyTarget(d.getTime());
   });
 
-  /* enter key triggers set */
+  resetBtn.addEventListener('click', resetCountdown);
+
   input.addEventListener('keydown', e => { if (e.key === 'Enter') setBtn.click(); });
 
-  tick();
-  setInterval(tick, 1000);
+  applyTarget(targetTs);
+
+  /* ─────────────────────────────────────
+     VOICE COMMAND ENGINE
+  ───────────────────────────────────── */
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition   = null;
+  let isListening   = false;
+  let voiceFeedback = null;
+
+  function showVoiceFeedback(msg, ms = 3000) {
+    clearTimeout(voiceFeedback);
+    voiceStTx.textContent = msg;
+    voiceSt.classList.add('visible');
+    voiceFeedback = setTimeout(() => voiceSt.classList.remove('visible'), ms);
+  }
+
+  if (!SpeechRecognition) {
+    voiceBtn.disabled = true;
+    voiceBtn.textContent = '🎤 不支持语音';
+    voiceBtn.style.opacity = '.4';
+    voiceHint.textContent = '当前浏览器不支持语音识别。请使用 Chrome 或 Edge。';
+    voiceHint.style.color = 'rgba(255,45,85,.6)';
+  } else {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'zh-CN';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
+
+    recognition.onstart = () => {
+      isListening = true;
+      voiceBtn.classList.add('listening');
+      showVoiceFeedback('🎤 正在聆听…', 30000);
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      voiceBtn.classList.remove('listening');
+      if (voiceStTx.textContent === '🎤 正在聆听…') {
+        voiceSt.classList.remove('visible');
+      }
+    };
+
+    recognition.onerror = (e) => {
+      isListening = false;
+      voiceBtn.classList.remove('listening');
+      const msgs = {
+        'no-speech':          '没有检测到语音，请重试',
+        'audio-capture':      '麦克风不可用',
+        'not-allowed':        '请允许麦克风权限',
+        'network':            '网络错误，无法识别',
+        'aborted':            '识别已取消',
+      };
+      showVoiceFeedback(msgs[e.error] || '识别出错：' + e.error);
+    };
+
+    recognition.onresult = (e) => {
+      const results = Array.from(e.results[e.resultIndex])
+        .map(r => r.transcript.trim());
+      const text = results[0] || '';
+      processVoiceCommand(text, results);
+    };
+
+    voiceBtn.addEventListener('click', () => {
+      if (isListening) {
+        recognition.stop();
+      } else {
+        try { recognition.start(); } catch(_) {}
+      }
+    });
+  }
+
+  /* ── Voice command parser ── */
+  function processVoiceCommand(text, alternatives) {
+    const t = text.toLowerCase().replace(/\s+/g, '');
+
+    /* 停止 / 取消 */
+    if (/^(停止|取消|关闭|stop|cancel)/.test(t)) {
+      recognition && recognition.stop();
+      showVoiceFeedback('已停止');
+      return;
+    }
+
+    /* 重置 */
+    if (/^(重置|reset|重新开始|复位)/.test(t)) {
+      resetCountdown();
+      return;
+    }
+
+    /* 明天 */
+    if (/明天/.test(t)) {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      d.setHours(8, 0, 0, 0);
+      applyTarget(d.getTime());
+      showVoiceFeedback('已设置：明天上午 8:00');
+      return;
+    }
+
+    /* X 小时后 — e.g. "一小时后" "两小时后" "3小时后" */
+    const hourMatch = t.match(/([零一二三四五六七八九十百\d]+)小时后/);
+    if (hourMatch) {
+      const h = parseChineseNumber(hourMatch[1]);
+      if (h > 0 && h <= 240) {
+        const d = new Date(Date.now() + h * 3600 * 1000);
+        applyTarget(d.getTime());
+        showVoiceFeedback(`已设置：${h} 小时后`);
+        return;
+      }
+    }
+
+    /* X 分钟后 */
+    const minMatch = t.match(/([零一二三四五六七八九十百\d]+)分钟后/);
+    if (minMatch) {
+      const m = parseChineseNumber(minMatch[1]);
+      if (m > 0 && m <= 14400) {
+        const d = new Date(Date.now() + m * 60 * 1000);
+        applyTarget(d.getTime());
+        showVoiceFeedback(`已设置：${m} 分钟后`);
+        return;
+      }
+    }
+
+    /* X 天后 */
+    const dayMatch = t.match(/([零一二三四五六七八九十百\d]+)天后/);
+    if (dayMatch) {
+      const dd = parseChineseNumber(dayMatch[1]);
+      if (dd > 0 && dd <= 365) {
+        const d = new Date(Date.now() + dd * 86400 * 1000);
+        applyTarget(d.getTime());
+        showVoiceFeedback(`已设置：${dd} 天后`);
+        return;
+      }
+    }
+
+    /* 设置 + datetime string, e.g. "设置2026年5月5日下午3点" */
+    if (/设置|定时/.test(t)) {
+      const parsed = parseChineseDatetime(t);
+      if (parsed) {
+        applyTarget(parsed.getTime());
+        showVoiceFeedback(`已设置：${toLocalISO(parsed).replace('T', ' ')}`);
+        return;
+      }
+    }
+
+    showVoiceFeedback(`未识别：「${text}」`);
+  }
+
+  /* Chinese number → integer (supports 一二三…十二…二十三) */
+  function parseChineseNumber(s) {
+    const map = { '零':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'百':100 };
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    let n = 0, cur = 0;
+    for (const c of s) {
+      const v = map[c];
+      if (v === undefined) continue;
+      if (v === 100) { cur = (cur || 1) * 100; n += cur; cur = 0; }
+      else if (v === 10) { cur = (cur || 1) * 10; n += cur; cur = 0; }
+      else cur = v;
+    }
+    return n + cur;
+  }
+
+  /* Parse simple Chinese datetime in voice command text */
+  function parseChineseDatetime(t) {
+    const now = new Date();
+    let year  = now.getFullYear();
+    let month = now.getMonth() + 1;
+    let day   = now.getDate();
+    let hour  = 8;
+    let min   = 0;
+
+    const yM = t.match(/(\d{4})年/);
+    if (yM) year = parseInt(yM[1]);
+
+    const mM = t.match(/(\d{1,2}|[一二三四五六七八九十]+)月/);
+    if (mM) month = parseChineseNumber(mM[1]);
+
+    const dM = t.match(/(\d{1,2}|[一二三四五六七八九十]+)日/);
+    if (dM) day = parseChineseNumber(dM[1]);
+
+    const hM = t.match(/(\d{1,2}|[零一二三四五六七八九十]+)[点时]/);
+    if (hM) {
+      hour = parseChineseNumber(hM[1]);
+      if (/下午|傍晚|晚上/.test(t) && hour < 12) hour += 12;
+      if (/上午|早上|早晨/.test(t) && hour === 12) hour = 0;
+    }
+
+    const minM = t.match(/(\d{1,2}|[零一二三四五六七八九十]+)分/);
+    if (minM) min = parseChineseNumber(minM[1]);
+
+    const result = new Date(year, month - 1, day, hour, min, 0);
+    return isNaN(result.getTime()) ? null : result;
+  }
+
 })();
 </script>
 </body>
