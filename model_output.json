@@ -1,0 +1,2669 @@
+{
+  "meta": {
+    "data_years": "2000-2024",
+    "total_records": 300,
+    "model": "Logistic Regression",
+    "cv_accuracy": 0.64,
+    "cv_std": 0.1673,
+    "feature_names": [
+      "apr_price_z",
+      "q1_vol_z",
+      "prev_may_spike",
+      "price_yoy_change",
+      "year_scaled"
+    ]
+  },
+  "market_confidence_index": {
+    "forecast_year": 2025,
+    "spike_probability": 0.2935,
+    "confidence_score": 29.4,
+    "historical_spike_rate": 0.44,
+    "historical_spike_pct": 44.0,
+    "spike_threshold_price": 9.48,
+    "interpretation": "LOW \u2014 Model signals below-average spike risk. Favourable buying conditions expected."
+  },
+  "feature_importance": {
+    "apr_price_z": 4.3,
+    "q1_vol_z": 22.3,
+    "prev_may_spike": 20.6,
+    "price_yoy_change": 47.7,
+    "year_scaled": 5.1
+  },
+  "yearly_may_data": [
+    {
+      "year": 2000,
+      "spike_probability": 0.2667,
+      "actual_spike": 1,
+      "price_per_lb": 5.34,
+      "volume_lbs": 1753137.0,
+      "apr_price_z": -1.0287,
+      "q1_vol_z": -1.4985
+    },
+    {
+      "year": 2001,
+      "spike_probability": 0.0781,
+      "actual_spike": 0,
+      "price_per_lb": 4.09,
+      "volume_lbs": 1982351.0,
+      "apr_price_z": -0.8244,
+      "q1_vol_z": -1.8944
+    },
+    {
+      "year": 2002,
+      "spike_probability": 0.1742,
+      "actual_spike": 0,
+      "price_per_lb": 4.03,
+      "volume_lbs": 1700057.0,
+      "apr_price_z": -1.0154,
+      "q1_vol_z": -2.1454
+    },
+    {
+      "year": 2003,
+      "spike_probability": 0.4244,
+      "actual_spike": 0,
+      "price_per_lb": 5.2,
+      "volume_lbs": 2158820.0,
+      "apr_price_z": -0.7989,
+      "q1_vol_z": -1.1407
+    },
+    {
+      "year": 2004,
+      "spike_probability": 0.6362,
+      "actual_spike": 1,
+      "price_per_lb": 5.77,
+      "volume_lbs": 1742521.0,
+      "apr_price_z": -0.8501,
+      "q1_vol_z": 0.3534
+    },
+    {
+      "year": 2005,
+      "spike_probability": 0.2427,
+      "actual_spike": 0,
+      "price_per_lb": 5.7,
+      "volume_lbs": 2057929.0,
+      "apr_price_z": -0.8109,
+      "q1_vol_z": -0.6185
+    },
+    {
+      "year": 2006,
+      "spike_probability": 0.4653,
+      "actual_spike": 0,
+      "price_per_lb": 5.51,
+      "volume_lbs": 1607102.0,
+      "apr_price_z": -0.7115,
+      "q1_vol_z": -0.1883
+    },
+    {
+      "year": 2007,
+      "spike_probability": 0.5107,
+      "actual_spike": 0,
+      "price_per_lb": 4.56,
+      "volume_lbs": 2404163.0,
+      "apr_price_z": -0.3717,
+      "q1_vol_z": 0.4162
+    },
+    {
+      "year": 2008,
+      "spike_probability": 0.7791,
+      "actual_spike": 1,
+      "price_per_lb": 8.44,
+      "volume_lbs": 1613728.0,
+      "apr_price_z": -0.4152,
+      "q1_vol_z": -0.2061
+    },
+    {
+      "year": 2009,
+      "spike_probability": 0.2671,
+      "actual_spike": 1,
+      "price_per_lb": 8.43,
+      "volume_lbs": 2251833.0,
+      "apr_price_z": -0.2588,
+      "q1_vol_z": -0.3326
+    },
+    {
+      "year": 2010,
+      "spike_probability": 0.2047,
+      "actual_spike": 0,
+      "price_per_lb": 6.74,
+      "volume_lbs": 2167435.0,
+      "apr_price_z": -0.1014,
+      "q1_vol_z": -0.317
+    },
+    {
+      "year": 2011,
+      "spike_probability": 0.7193,
+      "actual_spike": 1,
+      "price_per_lb": 8.74,
+      "volume_lbs": 2386555.0,
+      "apr_price_z": -0.6182,
+      "q1_vol_z": 0.5576
+    },
+    {
+      "year": 2012,
+      "spike_probability": 0.4749,
+      "actual_spike": 1,
+      "price_per_lb": 5.2,
+      "volume_lbs": 2056298.0,
+      "apr_price_z": -0.7149,
+      "q1_vol_z": 1.6359
+    },
+    {
+      "year": 2013,
+      "spike_probability": 0.5198,
+      "actual_spike": 0,
+      "price_per_lb": 5.78,
+      "volume_lbs": 2315470.0,
+      "apr_price_z": -0.5921,
+      "q1_vol_z": 0.8005
+    },
+    {
+      "year": 2014,
+      "spike_probability": 0.46,
+      "actual_spike": 0,
+      "price_per_lb": 5.31,
+      "volume_lbs": 2367306.0,
+      "apr_price_z": -0.7421,
+      "q1_vol_z": -0.0443
+    },
+    {
+      "year": 2015,
+      "spike_probability": 0.9015,
+      "actual_spike": 1,
+      "price_per_lb": 9.48,
+      "volume_lbs": 2070558.0,
+      "apr_price_z": 0.0082,
+      "q1_vol_z": 1.3059
+    },
+    {
+      "year": 2016,
+      "spike_probability": 0.4029,
+      "actual_spike": 1,
+      "price_per_lb": 7.97,
+      "volume_lbs": 2652174.0,
+      "apr_price_z": -0.0877,
+      "q1_vol_z": 0.8946
+    },
+    {
+      "year": 2017,
+      "spike_probability": 0.3583,
+      "actual_spike": 0,
+      "price_per_lb": 7.36,
+      "volume_lbs": 2013784.0,
+      "apr_price_z": 0.5014,
+      "q1_vol_z": 0.5948
+    },
+    {
+      "year": 2018,
+      "spike_probability": 0.7883,
+      "actual_spike": 1,
+      "price_per_lb": 8.95,
+      "volume_lbs": 2264855.0,
+      "apr_price_z": 0.4034,
+      "q1_vol_z": 1.474
+    },
+    {
+      "year": 2019,
+      "spike_probability": 0.3668,
+      "actual_spike": 0,
+      "price_per_lb": 7.65,
+      "volume_lbs": 2086208.0,
+      "apr_price_z": 0.5701,
+      "q1_vol_z": 0.8232
+    },
+    {
+      "year": 2020,
+      "spike_probability": 0.6706,
+      "actual_spike": 0,
+      "price_per_lb": 9.29,
+      "volume_lbs": 2236938.0,
+      "apr_price_z": 1.6204,
+      "q1_vol_z": 0.9574
+    },
+    {
+      "year": 2021,
+      "spike_probability": 0.6592,
+      "actual_spike": 1,
+      "price_per_lb": 14.34,
+      "volume_lbs": 2132918.0,
+      "apr_price_z": 1.4942,
+      "q1_vol_z": 0.171
+    },
+    {
+      "year": 2022,
+      "spike_probability": 0.1579,
+      "actual_spike": 0,
+      "price_per_lb": 12.8,
+      "volume_lbs": 1758654.0,
+      "apr_price_z": 2.4313,
+      "q1_vol_z": -0.3199
+    },
+    {
+      "year": 2023,
+      "spike_probability": 0.3817,
+      "actual_spike": 1,
+      "price_per_lb": 15.36,
+      "volume_lbs": 2296766.0,
+      "apr_price_z": 2.0749,
+      "q1_vol_z": -0.431
+    },
+    {
+      "year": 2024,
+      "spike_probability": 0.0931,
+      "actual_spike": 0,
+      "price_per_lb": 9.87,
+      "volume_lbs": 1684877.0,
+      "apr_price_z": 0.8381,
+      "q1_vol_z": -0.8479
+    }
+  ],
+  "monthly_all": [
+    {
+      "year": 2000,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 4.49,
+      "volume_lbs": 503147.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 4.99,
+      "volume_lbs": 386764.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 3.7,
+      "volume_lbs": 638079.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 3.94,
+      "volume_lbs": 1197940.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.34,
+      "volume_lbs": 1753137.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2000,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 2.89,
+      "volume_lbs": 8931734.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.51,
+      "volume_lbs": 59508629.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.08,
+      "volume_lbs": 80399906.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.01,
+      "volume_lbs": 68935092.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 2.73,
+      "volume_lbs": 43313702.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 3.43,
+      "volume_lbs": 14141549.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2000,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 4.28,
+      "volume_lbs": 1881346.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 4.29,
+      "volume_lbs": 571267.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 4.3,
+      "volume_lbs": 427105.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 4.14,
+      "volume_lbs": 453159.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.46,
+      "volume_lbs": 1045906.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 4.09,
+      "volume_lbs": 1982351.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.31,
+      "volume_lbs": 10823206.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.43,
+      "volume_lbs": 58249242.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.25,
+      "volume_lbs": 82087640.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.62,
+      "volume_lbs": 64125098.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 2.87,
+      "volume_lbs": 42401613.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 3.84,
+      "volume_lbs": 13366782.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2001,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 4.15,
+      "volume_lbs": 2129507.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 4.72,
+      "volume_lbs": 502372.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 4.82,
+      "volume_lbs": 404014.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 5.25,
+      "volume_lbs": 496680.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 3.97,
+      "volume_lbs": 1081561.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 4.03,
+      "volume_lbs": 1700057.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.57,
+      "volume_lbs": 9809790.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.89,
+      "volume_lbs": 64326151.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.14,
+      "volume_lbs": 89424139.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.27,
+      "volume_lbs": 62872893.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 2.68,
+      "volume_lbs": 52168025.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 3.97,
+      "volume_lbs": 13204839.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2002,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 4.39,
+      "volume_lbs": 1710139.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 4.61,
+      "volume_lbs": 423285.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 5.41,
+      "volume_lbs": 387653.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 4.65,
+      "volume_lbs": 786149.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.52,
+      "volume_lbs": 1260854.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.2,
+      "volume_lbs": 2158820.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 4.12,
+      "volume_lbs": 7339464.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.42,
+      "volume_lbs": 42070876.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.31,
+      "volume_lbs": 85889338.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.22,
+      "volume_lbs": 66482221.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 2.87,
+      "volume_lbs": 43360706.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 3.76,
+      "volume_lbs": 13081816.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2003,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 4.82,
+      "volume_lbs": 1678988.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 4.98,
+      "volume_lbs": 684374.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 5.93,
+      "volume_lbs": 419272.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 5.59,
+      "volume_lbs": 781967.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.39,
+      "volume_lbs": 1333506.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.77,
+      "volume_lbs": 1742521.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2004,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.61,
+      "volume_lbs": 10565559.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.65,
+      "volume_lbs": 61895600.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.24,
+      "volume_lbs": 105856232.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.45,
+      "volume_lbs": 73683797.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.19,
+      "volume_lbs": 59913900.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 3.97,
+      "volume_lbs": 14520010.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2004,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 4.83,
+      "volume_lbs": 1860168.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 4.67,
+      "volume_lbs": 572984.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 5.98,
+      "volume_lbs": 473609.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 4.89,
+      "volume_lbs": 651338.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.49,
+      "volume_lbs": 1383268.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.7,
+      "volume_lbs": 2057929.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.73,
+      "volume_lbs": 12700206.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.8,
+      "volume_lbs": 55260116.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.59,
+      "volume_lbs": 93806101.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.95,
+      "volume_lbs": 65532233.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.29,
+      "volume_lbs": 50207675.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 4.36,
+      "volume_lbs": 16292894.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2005,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.85,
+      "volume_lbs": 2055674.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 5.46,
+      "volume_lbs": 593457.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 6.5,
+      "volume_lbs": 447387.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 5.38,
+      "volume_lbs": 740149.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.74,
+      "volume_lbs": 1483491.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.51,
+      "volume_lbs": 1607102.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 4.01,
+      "volume_lbs": 9774651.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.87,
+      "volume_lbs": 52738583.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.05,
+      "volume_lbs": 75676032.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.93,
+      "volume_lbs": 80218409.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.66,
+      "volume_lbs": 44240827.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 4.53,
+      "volume_lbs": 14424365.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2006,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.3,
+      "volume_lbs": 1785597.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 6.13,
+      "volume_lbs": 578581.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 5.77,
+      "volume_lbs": 502088.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 4.93,
+      "volume_lbs": 817067.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 5.61,
+      "volume_lbs": 1897259.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 4.56,
+      "volume_lbs": 2404163.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 4.03,
+      "volume_lbs": 10324101.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.94,
+      "volume_lbs": 64142704.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 3.1,
+      "volume_lbs": 68681906.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 3.3,
+      "volume_lbs": 72943185.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.42,
+      "volume_lbs": 45443837.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 4.14,
+      "volume_lbs": 20287341.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2007,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.11,
+      "volume_lbs": 1696626.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 6.32,
+      "volume_lbs": 633903.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 6.09,
+      "volume_lbs": 530409.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 5.34,
+      "volume_lbs": 613257.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 5.5,
+      "volume_lbs": 1550631.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 8.44,
+      "volume_lbs": 1613728.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2008,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.93,
+      "volume_lbs": 11025367.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 3.34,
+      "volume_lbs": 80184551.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 3.06,
+      "volume_lbs": 94092102.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.83,
+      "volume_lbs": 68974618.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.29,
+      "volume_lbs": 46067991.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 4.51,
+      "volume_lbs": 16112850.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2008,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.21,
+      "volume_lbs": 2069582.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 6.65,
+      "volume_lbs": 524964.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 6.87,
+      "volume_lbs": 453331.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 5.55,
+      "volume_lbs": 774842.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 5.89,
+      "volume_lbs": 802642.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 8.43,
+      "volume_lbs": 2251833.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2009,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 4.07,
+      "volume_lbs": 12691710.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 3.49,
+      "volume_lbs": 77676940.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.56,
+      "volume_lbs": 91066014.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 3.07,
+      "volume_lbs": 90937296.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.6,
+      "volume_lbs": 65660397.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 5.31,
+      "volume_lbs": 14470163.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2009,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.63,
+      "volume_lbs": 2279717.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 6.58,
+      "volume_lbs": 650794.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 6.53,
+      "volume_lbs": 434654.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 5.46,
+      "volume_lbs": 670702.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 6.29,
+      "volume_lbs": 1472981.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 6.74,
+      "volume_lbs": 2167435.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 4.58,
+      "volume_lbs": 10922827.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 3.22,
+      "volume_lbs": 84973924.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.82,
+      "volume_lbs": 91579049.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.88,
+      "volume_lbs": 78329624.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.72,
+      "volume_lbs": 54030212.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 5.31,
+      "volume_lbs": 19057060.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2010,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.59,
+      "volume_lbs": 2466453.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 6.04,
+      "volume_lbs": 687785.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 7.13,
+      "volume_lbs": 505649.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 7.11,
+      "volume_lbs": 731606.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.98,
+      "volume_lbs": 1529890.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 8.74,
+      "volume_lbs": 2386555.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2011,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 4.88,
+      "volume_lbs": 10491364.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 3.83,
+      "volume_lbs": 83088678.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.56,
+      "volume_lbs": 120993270.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.81,
+      "volume_lbs": 88010377.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.91,
+      "volume_lbs": 66785916.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 5.93,
+      "volume_lbs": 13735761.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2011,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.2,
+      "volume_lbs": 2411024.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 4.4,
+      "volume_lbs": 672207.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 4.67,
+      "volume_lbs": 503790.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 3.82,
+      "volume_lbs": 957273.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.74,
+      "volume_lbs": 1516663.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.2,
+      "volume_lbs": 2056298.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2012,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.69,
+      "volume_lbs": 11021185.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.31,
+      "volume_lbs": 80267837.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.02,
+      "volume_lbs": 93707751.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.31,
+      "volume_lbs": 94321421.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 2.66,
+      "volume_lbs": 60217346.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 3.56,
+      "volume_lbs": 17434273.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2012,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 4.25,
+      "volume_lbs": 2492086.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 5.62,
+      "volume_lbs": 728262.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 5.16,
+      "volume_lbs": 499998.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 4.63,
+      "volume_lbs": 743690.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 5.05,
+      "volume_lbs": 1314181.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.78,
+      "volume_lbs": 2315470.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.22,
+      "volume_lbs": 12199340.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.49,
+      "volume_lbs": 70686135.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.59,
+      "volume_lbs": 120090899.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.83,
+      "volume_lbs": 79609528.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 2.76,
+      "volume_lbs": 64648583.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 4.37,
+      "volume_lbs": 16026663.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2013,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 5.14,
+      "volume_lbs": 2090643.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 5.75,
+      "volume_lbs": 663604.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 6.26,
+      "volume_lbs": 387878.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 4.31,
+      "volume_lbs": 757331.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 4.67,
+      "volume_lbs": 1404589.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 5.31,
+      "volume_lbs": 2367306.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 3.54,
+      "volume_lbs": 11952738.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 2.82,
+      "volume_lbs": 70334210.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 2.62,
+      "volume_lbs": 78691196.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 2.63,
+      "volume_lbs": 87286583.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 3.34,
+      "volume_lbs": 66764843.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 4.02,
+      "volume_lbs": 15660560.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2014,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 4.48,
+      "volume_lbs": 2573185.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 7.24,
+      "volume_lbs": 661580.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 8.05,
+      "volume_lbs": 532004.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 7.68,
+      "volume_lbs": 875973.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 6.57,
+      "volume_lbs": 1592872.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 9.48,
+      "volume_lbs": 2070558.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2015,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 5.24,
+      "volume_lbs": 13096614.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 3.29,
+      "volume_lbs": 77888182.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 3.7,
+      "volume_lbs": 118328557.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 4.5,
+      "volume_lbs": 99043206.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 4.39,
+      "volume_lbs": 58245921.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 6.77,
+      "volume_lbs": 17247340.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2015,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 7.31,
+      "volume_lbs": 1919284.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 6.26,
+      "volume_lbs": 578811.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 7.29,
+      "volume_lbs": 407635.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 6.78,
+      "volume_lbs": 1003681.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 6.33,
+      "volume_lbs": 1538284.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 7.97,
+      "volume_lbs": 2652174.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2016,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 6.08,
+      "volume_lbs": 13493194.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 3.56,
+      "volume_lbs": 80493489.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 3.47,
+      "volume_lbs": 102438342.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 4.07,
+      "volume_lbs": 96696181.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 4.87,
+      "volume_lbs": 60890306.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 6.0,
+      "volume_lbs": 16457270.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2016,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 8.17,
+      "volume_lbs": 2524614.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 7.94,
+      "volume_lbs": 673719.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 8.95,
+      "volume_lbs": 456478.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 7.74,
+      "volume_lbs": 802030.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 7.83,
+      "volume_lbs": 1183956.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 7.36,
+      "volume_lbs": 2013784.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 5.67,
+      "volume_lbs": 14506801.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 3.44,
+      "volume_lbs": 77361795.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 3.68,
+      "volume_lbs": 119284150.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 3.67,
+      "volume_lbs": 86084668.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 4.55,
+      "volume_lbs": 55877409.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 6.81,
+      "volume_lbs": 17462389.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2017,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 7.64,
+      "volume_lbs": 2652918.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 7.83,
+      "volume_lbs": 626539.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 9.46,
+      "volume_lbs": 541029.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 8.43,
+      "volume_lbs": 934444.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 7.58,
+      "volume_lbs": 1664147.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 8.95,
+      "volume_lbs": 2264855.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2018,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 6.07,
+      "volume_lbs": 11898587.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 4.73,
+      "volume_lbs": 67617607.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 4.26,
+      "volume_lbs": 88315495.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 4.0,
+      "volume_lbs": 87469633.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 4.91,
+      "volume_lbs": 59325718.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 5.95,
+      "volume_lbs": 8241452.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2018,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 8.53,
+      "volume_lbs": 2087388.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 7.75,
+      "volume_lbs": 663288.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 7.31,
+      "volume_lbs": 494970.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 8.2,
+      "volume_lbs": 818067.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 8.0,
+      "volume_lbs": 1495136.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 7.65,
+      "volume_lbs": 2086208.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 6.63,
+      "volume_lbs": 13273339.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 4.2,
+      "volume_lbs": 72362013.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 3.28,
+      "volume_lbs": 113353634.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 4.42,
+      "volume_lbs": 82917275.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 5.61,
+      "volume_lbs": 52518462.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 6.59,
+      "volume_lbs": 17905320.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2019,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 7.82,
+      "volume_lbs": 2231766.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 9.32,
+      "volume_lbs": 584003.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 11.7,
+      "volume_lbs": 555294.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 8.77,
+      "volume_lbs": 862955.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 10.67,
+      "volume_lbs": 1749639.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 9.29,
+      "volume_lbs": 2236938.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 8.15,
+      "volume_lbs": 10401388.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 5.03,
+      "volume_lbs": 71993040.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 4.67,
+      "volume_lbs": 113302348.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 4.63,
+      "volume_lbs": 85783593.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 6.32,
+      "volume_lbs": 44877266.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 7.9,
+      "volume_lbs": 17002598.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2020,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 8.72,
+      "volume_lbs": 2304252.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 10.87,
+      "volume_lbs": 526526.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 10.49,
+      "volume_lbs": 456898.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 8.74,
+      "volume_lbs": 866954.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 10.35,
+      "volume_lbs": 1646022.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 14.34,
+      "volume_lbs": 2132918.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2021,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 7.84,
+      "volume_lbs": 11950362.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 5.01,
+      "volume_lbs": 70345941.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 4.55,
+      "volume_lbs": 107155425.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 5.45,
+      "volume_lbs": 76174836.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 6.15,
+      "volume_lbs": 55599762.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 7.53,
+      "volume_lbs": 14697418.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2021,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 8.73,
+      "volume_lbs": 2141944.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 12.13,
+      "volume_lbs": 535804.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 13.13,
+      "volume_lbs": 454585.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 13.55,
+      "volume_lbs": 765200.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 12.73,
+      "volume_lbs": 1245135.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 12.8,
+      "volume_lbs": 1758654.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 8.51,
+      "volume_lbs": 10894174.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 6.81,
+      "volume_lbs": 66058369.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 6.27,
+      "volume_lbs": 93434739.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 6.35,
+      "volume_lbs": 59408912.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 7.94,
+      "volume_lbs": 53165969.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 10.2,
+      "volume_lbs": 11829959.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2022,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 11.91,
+      "volume_lbs": 2356265.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 14.04,
+      "volume_lbs": 561446.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 14.83,
+      "volume_lbs": 447695.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 12.66,
+      "volume_lbs": 724999.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 11.82,
+      "volume_lbs": 1157808.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 15.36,
+      "volume_lbs": 2296766.0,
+      "price_spike": 1
+    },
+    {
+      "year": 2023,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 8.68,
+      "volume_lbs": 12057698.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 6.89,
+      "volume_lbs": 55973174.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 6.4,
+      "volume_lbs": 90121161.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 6.55,
+      "volume_lbs": 81039763.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 7.25,
+      "volume_lbs": 52566788.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 10.95,
+      "volume_lbs": 16342858.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2023,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 12.7,
+      "volume_lbs": 2125079.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Jan",
+      "month_num": 1,
+      "price_per_lb": 10.12,
+      "volume_lbs": 498936.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Feb",
+      "month_num": 2,
+      "price_per_lb": 10.77,
+      "volume_lbs": 447153.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Mar",
+      "month_num": 3,
+      "price_per_lb": 8.55,
+      "volume_lbs": 707544.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Apr",
+      "month_num": 4,
+      "price_per_lb": 8.68,
+      "volume_lbs": 1266385.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "May",
+      "month_num": 5,
+      "price_per_lb": 9.87,
+      "volume_lbs": 1684877.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Jun",
+      "month_num": 6,
+      "price_per_lb": 7.95,
+      "volume_lbs": 9942920.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Jul",
+      "month_num": 7,
+      "price_per_lb": 4.76,
+      "volume_lbs": 52730484.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Aug",
+      "month_num": 8,
+      "price_per_lb": 4.71,
+      "volume_lbs": 92743866.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Sep",
+      "month_num": 9,
+      "price_per_lb": 5.79,
+      "volume_lbs": 72700257.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Oct",
+      "month_num": 10,
+      "price_per_lb": 6.24,
+      "volume_lbs": 50395513.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Nov",
+      "month_num": 11,
+      "price_per_lb": 8.01,
+      "volume_lbs": 13879436.0,
+      "price_spike": 0
+    },
+    {
+      "year": 2024,
+      "month": "Dec",
+      "month_num": 12,
+      "price_per_lb": 9.91,
+      "volume_lbs": 1639650.0,
+      "price_spike": 0
+    }
+  ],
+  "summary_stats": {
+    "may_avg_price": 7.68,
+    "may_min_price": 4.03,
+    "may_max_price": 15.36,
+    "may_price_stdev": 3.03,
+    "spike_years": 11,
+    "total_may_years": 25
+  }
+}
