@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trade Matcher — Fish Market</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <!-- ─── Navigation ─────────────────────────────────────────────────── -->
+  <nav class="navbar">
+    <div class="brand">
+      <span class="brand-icon">🐟</span>
+      <span class="brand-name">Trade<strong>Matcher</strong></span>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#" data-section="auctions" class="nav-link active">Live Auctions</a></li>
+      <li><a href="#" data-section="create-auction" class="nav-link">Sell Fish</a></li>
+      <li><a href="#" data-section="trades" class="nav-link">My Trades</a></li>
+      <li><a href="#" data-section="delivery" class="nav-link">Confirm Delivery</a></li>
+      <li><a href="#" data-section="users" class="nav-link">Profiles</a></li>
+    </ul>
+  </nav>
+
+  <!-- ─── Hero ─────────────────────────────────────────────────────────── -->
+  <header class="hero">
+    <div class="hero-content">
+      <h1>Fresh From the Sea<br/><span class="accent">Direct to You</span></h1>
+      <p>Live auctions · Smart matching · QR receipts · Trusted ratings</p>
+      <div class="hero-stats" id="heroStats">
+        <div class="stat"><span id="statAuctions">—</span><label>Live Auctions</label></div>
+        <div class="stat"><span id="statTrades">—</span><label>Completed Trades</label></div>
+        <div class="stat"><span id="statUsers">—</span><label>Registered Users</label></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ═══════════ LIVE AUCTIONS ═══════════ -->
+    <section id="section-auctions" class="section active">
+      <div class="section-header">
+        <h2>🎣 Live Auctions</h2>
+        <div class="controls">
+          <button class="btn btn-secondary" onclick="App.runMatcher()">⚡ Run Trade Matcher</button>
+          <button class="btn btn-primary" onclick="App.loadAuctions()">↻ Refresh</button>
+        </div>
+      </div>
+      <div id="auctionGrid" class="card-grid">
+        <div class="loading-msg">Loading auctions…</div>
+      </div>
+    </section>
+
+    <!-- ═══════════ CREATE AUCTION ═══════════ -->
+    <section id="section-create-auction" class="section">
+      <div class="section-header"><h2>🚢 List Your Catch</h2></div>
+      <div class="form-card">
+        <form id="auctionForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Fisherman</label>
+              <select id="auctFisherman" required></select>
+            </div>
+            <div class="form-group">
+              <label>Fish Species</label>
+              <input type="text" id="auctSpecies" placeholder="e.g. Atlantic Salmon" required />
+            </div>
+            <div class="form-group">
+              <label>Estimated Weight (kg)</label>
+              <input type="number" id="auctWeight" step="0.1" min="0.1" required />
+            </div>
+            <div class="form-group">
+              <label>Starting Price ($/kg)</label>
+              <input type="number" id="auctPrice" step="0.01" min="0.01" required />
+            </div>
+            <div class="form-group">
+              <label>Min Bid Increment ($/kg)</label>
+              <input type="number" id="auctIncrement" step="0.01" min="0.01" value="0.50" />
+            </div>
+            <div class="form-group">
+              <label>Auction Ends At</label>
+              <input type="datetime-local" id="auctEnds" required />
+            </div>
+            <div class="form-group full-width">
+              <label>Location</label>
+              <input type="text" id="auctLocation" placeholder="e.g. Pier 7, Boston Harbor" />
+            </div>
+            <div class="form-group full-width">
+              <label>Description</label>
+              <textarea id="auctDesc" rows="3" placeholder="Freshness, catch method, quality notes…"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg">Create Auction</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ═══════════ TRADES ═══════════ -->
+    <section id="section-trades" class="section">
+      <div class="section-header">
+        <h2>📋 Trades</h2>
+        <button class="btn btn-primary" onclick="App.loadTrades()">↻ Refresh</button>
+      </div>
+      <div id="tradeList" class="card-grid">
+        <div class="loading-msg">Loading trades…</div>
+      </div>
+    </section>
+
+    <!-- ═══════════ DELIVERY CONFIRMATION ═══════════ -->
+    <section id="section-delivery" class="section">
+      <div class="section-header"><h2>📦 Confirm Delivery</h2></div>
+      <div class="form-card delivery-card">
+        <p class="hint">When the boat arrives, scan the fisherman's QR code and enter the confirmed weight.</p>
+        <form id="deliveryForm">
+          <div class="form-group">
+            <label>Fisherman's QR Token</label>
+            <input type="text" id="delivToken" placeholder="Paste token from QR code" required />
+          </div>
+          <div class="form-group">
+            <label>Actual Weight (kg)</label>
+            <input type="number" id="delivWeight" step="0.01" min="0.01" required />
+          </div>
+          <button type="submit" class="btn btn-success btn-lg">✅ Confirm Delivery</button>
+        </form>
+        <div id="deliveryResult" class="delivery-result hidden"></div>
+      </div>
+    </section>
+
+    <!-- ═══════════ USER PROFILES ═══════════ -->
+    <section id="section-users" class="section">
+      <div class="section-header">
+        <h2>👤 User Profiles</h2>
+        <button class="btn btn-primary" onclick="App.showCreateUser()">+ Register</button>
+      </div>
+
+      <!-- Register form (hidden by default) -->
+      <div id="userFormWrap" class="form-card hidden">
+        <h3>Register New User</h3>
+        <form id="userForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Username</label>
+              <input type="text" id="uUsername" required />
+            </div>
+            <div class="form-group">
+              <label>Full Name</label>
+              <input type="text" id="uFullName" required />
+            </div>
+            <div class="form-group">
+              <label>Role</label>
+              <select id="uRole" required>
+                <option value="fisherman">Fisherman</option>
+                <option value="buyer">Buyer</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" id="uEmail" required />
+            </div>
+            <div class="form-group">
+              <label>Phone</label>
+              <input type="text" id="uPhone" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Register</button>
+          <button type="button" class="btn btn-secondary" onclick="App.hideCreateUser()">Cancel</button>
+        </form>
+      </div>
+
+      <div id="userList" class="card-grid">
+        <div class="loading-msg">Loading users…</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ─── MODALS ─────────────────────────────────────────────────────────── -->
+
+  <!-- Bid Modal -->
+  <div id="bidModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="bidModalTitle">Place Bid</h3>
+        <button class="modal-close" onclick="App.closeBidModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="bidModalInfo"></div>
+        <div class="form-group">
+          <label>Buyer</label>
+          <select id="bidBuyer"></select>
+        </div>
+        <div class="form-group">
+          <label>Your Bid ($/kg)</label>
+          <input type="number" id="bidAmount" step="0.01" min="0" />
+        </div>
+        <div id="bidEstimate" class="bid-estimate"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="App.submitBid()">🔨 Place Bid</button>
+        <button class="btn btn-secondary" onclick="App.closeBidModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Receipt Modal -->
+  <div id="qrModal" class="modal-overlay hidden">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="qrModalTitle">Digital Receipt</h3>
+        <button class="modal-close" onclick="App.closeQrModal()">✕</button>
+      </div>
+      <div class="modal-body qr-body">
+        <div class="qr-panel" id="qrFishermanPanel">
+          <h4>🎣 Fisherman Receipt</h4>
+          <img id="qrFishermanImg" src="" alt="Fisherman QR" class="qr-img" />
+          <div class="qr-token" id="qrFishermanToken"></div>
+          <a id="qrFishermanLink" href="#" download class="btn btn-secondary btn-sm">⬇ Download</a>
+        </div>
+        <div class="qr-panel" id="qrBuyerPanel">
+          <h4>🛍️ Buyer Receipt</h4>
+          <img id="qrBuyerImg" src="" alt="Buyer QR" class="qr-img" />
+          <div class="qr-token" id="qrBuyerToken"></div>
+          <a id="qrBuyerLink" href="#" download class="btn btn-secondary btn-sm">⬇ Download</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rating Modal -->
+  <div id="ratingModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>⭐ Rate This Trade</h3>
+        <button class="modal-close" onclick="App.closeRatingModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="ratingTradeInfo"></div>
+        <input type="hidden" id="ratingTradeId" />
+        <input type="hidden" id="ratingRateeId" />
+        <div class="form-group">
+          <label>You are</label>
+          <select id="ratingRaterId"></select>
+        </div>
+        <div class="form-group">
+          <label>Quality Accuracy <span class="hint-sm">(how accurate was the weight/quality claim?)</span></label>
+          <div class="star-row" data-field="quality_accuracy">
+            <span class="star" data-val="1">★</span>
+            <span class="star" data-val="2">★</span>
+            <span class="star" data-val="3">★</span>
+            <span class="star" data-val="4">★</span>
+            <span class="star" data-val="5">★</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Payment Speed <span class="hint-sm">(how promptly was payment made?)</span></label>
+          <div class="star-row" data-field="payment_speed">
+            <span class="star" data-val="1">★</span>
+            <span class="star" data-val="2">★</span>
+            <span class="star" data-val="3">★</span>
+            <span class="star" data-val="4">★</span>
+            <span class="star" data-val="5">★</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Comment (optional)</label>
+          <textarea id="ratingComment" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="App.submitRating()">Submit Rating</button>
+        <button class="btn btn-secondary" onclick="App.closeRatingModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
