@@ -1,0 +1,45 @@
+{
+  "name": "HFX Harbour Scan",
+  "short_name": "HFX Scan",
+  "description": "Halifax Harbour Scan Countdown – optimized for outdoor use at Sambro and Eastern Passage, NS. Default currency: CAD.",
+  "start_url": "./countdown.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "en-CA",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Sambro Scan",
+      "url": "./countdown.html?location=Sambro",
+      "description": "Open countdown with Sambro harbour tag"
+    },
+    {
+      "name": "Eastern Passage Scan",
+      "url": "./countdown.html?location=Eastern+Passage",
+      "description": "Open countdown with Eastern Passage harbour tag"
+    }
+  ]
+}
