@@ -1,0 +1,21 @@
+Field / Champ,Field Description,Description du champ
+Year / Année,Year of landing,Année du débarquement
+Province / Province,Province where the landing occurred,Province où le débarquement a eu lieu
+Species Group / Groupe d'espèces,"Species group of landed species (groundfish, pelagics, shellfish, other)","Groupe d'espèces débarquées (poissons de fond, pélagiques, mollusques et crustacés, autres)"
+Species / Espèces,Species landed,Espèces débarquées
+Quantity (kgs) / Quantité (kg),"Quantity landed in kgs, live weight equivalent","Quantité débarquée en kg, poids vif équivalent"
+Value (CAD) / Valeur (CAD),Value of landing in CAD,Valeur du débarquement en CAD
+,,
+Notes (EN):,,
+Quantity in live weight.,,
+"""x"" denotes data that is suppressed to meet confidentiality requirements.",,
+Totals may not add up due to rounding.,,
+"""Miscellaneous"" quantity excludes seal pelts.",,
+Source: Department of Fisheries and Oceans (2025). Zonal Interchange File [database]. Ottawa,,
+,,
+Notes (FR):,,
+Quantité en poids vif.,,
+"""x"" indique que la donnée est supprimer en vertu des exigences de confidentialité.",,
+Les totaux peuvent varier en raison du facteur d'arrondissement.,,
+"""Divers"" quantité excluent les peaux de phoque.",,
+Source: Ministère des pêches et océans (2025). Fishier en vue des échanges intrazone [base de données]. Ottawa,,
