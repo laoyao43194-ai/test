@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>龙虾计数器 · Lobster Counter</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --coral:   #e8553e;
+      --ocean:   #0d7377;
+      --deep:    #0a4d5a;
+      --sand:    #f5e6c8;
+      --white:   #ffffff;
+      --gray-1:  #f7f8fa;
+      --gray-2:  #e8ecf0;
+      --gray-3:  #9aa5b4;
+      --text:    #1a2b3c;
+      --success: #2ecc71;
+      --warning: #f39c12;
+      --danger:  #e74c3c;
+      --radius:  14px;
+      --shadow:  0 4px 20px rgba(0,0,0,0.12);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+      background: var(--deep);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* ── Top bar ─────────────────────────────── */
+    .topbar {
+      background: linear-gradient(135deg, var(--deep) 0%, var(--ocean) 100%);
+      padding: 16px 20px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--white);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+    }
+    .topbar-icon { font-size: 28px; line-height: 1; }
+    .topbar-title { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+    .topbar-sub   { font-size: 11px; opacity: .75; margin-top: 1px; letter-spacing: .3px; }
+
+    /* ── Scrollable main ─────────────────────── */
+    main { padding: 16px; display: flex; flex-direction: column; gap: 16px; max-width: 600px; margin: 0 auto; }
+
+    /* ── Card ────────────────────────────────── */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      background: linear-gradient(90deg, var(--ocean), var(--deep));
+      color: var(--white);
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-body { padding: 16px; }
+
+    /* ── Camera section ──────────────────────── */
+    .camera-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #videoEl {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #canvasEl { display: none; }
+
+    /* preview after capture */
+    #previewEl {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      border-radius: 10px;
+    }
+
+    /* overlay badges */
+    .cam-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0,0,0,.55);
+      backdrop-filter: blur(4px);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      letter-spacing: .4px;
+    }
+    .cam-badge.live { background: rgba(231,76,60,.75); }
+
+    /* scanning animation overlay */
+    .scan-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,.45);
+      flex-direction: column;
+      gap: 12px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .scan-overlay.active { display: flex; }
+    .scan-line {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--coral), transparent);
+      animation: scan 1.6s linear infinite;
+    }
+    @keyframes scan { 0%{top:0} 100%{top:100%} }
+    .spinner {
+      width: 44px; height: 44px;
+      border: 4px solid rgba(255,255,255,.3);
+      border-top-color: var(--coral);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    /* detection box overlay */
+    #detectionCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* ── Camera tip ──────────────────────────── */
+    .tip-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #fff8e1;
+      border: 1px solid #ffd54f;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #5d4037;
+      line-height: 1.55;
+    }
+    .tip-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Action buttons ──────────────────────── */
+    .btn-row { display: flex; gap: 10px; }
+    .btn {
+      flex: 1;
+      padding: 14px 10px;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform .12s, box-shadow .12s, opacity .15s;
+      letter-spacing: .3px;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--coral), #c0392b);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(232,85,62,.4);
+    }
+    .btn-secondary {
+      background: var(--gray-2);
+      color: var(--text);
+    }
+    .btn-ocean {
+      background: linear-gradient(135deg, var(--ocean), var(--deep));
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(13,115,119,.4);
+    }
+    .btn-success {
+      background: linear-gradient(135deg, #27ae60, #1e8449);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(39,174,96,.4);
+    }
+
+    /* ── Result card ─────────────────────────── */
+    #resultCard { display: none; }
+
+    .result-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: var(--gray-1);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-box.highlight { background: linear-gradient(135deg, #e8f5e9, #c8e6c9); }
+    .stat-label { font-size: 11px; color: var(--gray-3); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+    .stat-value { font-size: 32px; font-weight: 800; color: var(--ocean); line-height: 1; }
+    .stat-value.big { font-size: 42px; color: var(--coral); }
+    .stat-unit  { font-size: 12px; color: var(--gray-3); margin-top: 4px; }
+
+    /* confidence bar */
+    .confidence-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .confidence-label { font-size: 12px; color: var(--gray-3); white-space: nowrap; font-weight: 600; min-width: 64px; }
+    .confidence-bar-wrap { flex: 1; height: 8px; background: var(--gray-2); border-radius: 4px; overflow: hidden; }
+    .confidence-bar { height: 100%; border-radius: 4px; transition: width .6s ease; }
+    .confidence-pct { font-size: 13px; font-weight: 700; color: var(--text); min-width: 38px; text-align: right; }
+
+    /* species breakdown */
+    .species-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+    .species-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--gray-1);
+      border-radius: 10px;
+    }
+    .species-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .species-name { flex: 1; font-size: 14px; font-weight: 600; }
+    .species-count { font-size: 18px; font-weight: 800; color: var(--ocean); }
+
+    /* ── ★ Manual Edit Section ─────────────────── */
+    #editSection { display: none; }
+
+    .edit-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(90deg, #fff3e0, #ffe0b2);
+      border: 1.5px solid #ffb74d;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .edit-banner-icon { font-size: 22px; }
+    .edit-banner-text { font-size: 13px; color: #4e342e; line-height: 1.5; font-weight: 500; }
+    .edit-banner-text strong { color: #bf360c; }
+
+    .edit-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .edit-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--gray-1);
+      border-radius: 10px;
+      border: 1.5px solid transparent;
+      transition: border-color .2s;
+    }
+    .edit-row.modified { border-color: var(--warning); background: #fffde7; }
+
+    .edit-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .edit-species-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--text); }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      background: var(--white);
+      border: 1.5px solid var(--gray-2);
+      border-radius: 30px;
+      overflow: hidden;
+    }
+    .stepper-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--ocean);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .15s;
+      line-height: 1;
+    }
+    .stepper-btn:active { background: var(--gray-2); }
+    .stepper-btn:disabled { opacity: .35; cursor: not-allowed; }
+    .stepper-val {
+      min-width: 36px;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text);
+      user-select: none;
+    }
+
+    /* total correction notice */
+    .edit-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      background: linear-gradient(90deg, #e3f2fd, #bbdefb);
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .edit-total-label { font-size: 13px; font-weight: 600; color: #0d47a1; }
+    .edit-total-value { font-size: 24px; font-weight: 900; color: #0d47a1; }
+    .edit-delta { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+    .edit-delta.positive { background: #c8e6c9; color: #1b5e20; }
+    .edit-delta.negative { background: #ffcdd2; color: #b71c1c; }
+    .edit-delta.zero     { background: var(--gray-2); color: var(--gray-3); }
+
+    /* ── History ─────────────────────────────── */
+    #historySection { display: none; }
+
+    .history-list { display: flex; flex-direction: column; gap: 10px; }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--gray-1);
+      border-radius: 10px;
+      border-left: 4px solid var(--ocean);
+    }
+    .history-item.has-edit { border-left-color: var(--warning); }
+    .history-thumb {
+      width: 52px; height: 40px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: var(--gray-2);
+      flex-shrink: 0;
+    }
+    .history-info { flex: 1; min-width: 0; }
+    .history-count { font-size: 18px; font-weight: 800; color: var(--ocean); }
+    .history-meta  { font-size: 11px; color: var(--gray-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-edit-badge {
+      font-size: 10px;
+      font-weight: 700;
+      background: #fff3e0;
+      color: #e65100;
+      border: 1px solid #ffcc02;
+      padding: 2px 7px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    /* ── Toast ───────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(10,30,40,.9);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: 30px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 9999;
+      transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .35s;
+      opacity: 0;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ── Misc ────────────────────────────────── */
+    .section-sep {
+      height: 1px;
+      background: var(--gray-2);
+      margin: 4px 0;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 24px 0;
+      color: var(--gray-3);
+      font-size: 13px;
+    }
+    .empty-state .empty-icon { font-size: 36px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+
+<!-- ─────────── TOP BAR ─────────── -->
+<div class="topbar">
+  <div class="topbar-icon">🦞</div>
+  <div>
+    <div class="topbar-title">龙虾 AI 计数器</div>
+    <div class="topbar-sub">Lobster Counter · 渔民辅助工具</div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ─────────── CAMERA CARD ─────────── -->
+  <div class="card">
+    <div class="card-header">
+      <span>📷</span> 拍摄 / Capture
+    </div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
+
+      <!-- camera / preview viewport -->
+      <div class="camera-wrap">
+        <video id="videoEl" autoplay playsinline muted></video>
+        <canvas id="canvasEl"></canvas>
+        <img id="previewEl" alt="captured frame" />
+
+        <div class="cam-badge live" id="liveBadge">● LIVE</div>
+        <div class="cam-badge" id="captureBadge" style="display:none;background:rgba(39,174,96,.8);">✔ 已拍摄</div>
+
+        <!-- scanning animation -->
+        <div class="scan-overlay" id="scanOverlay">
+          <div class="scan-line"></div>
+          <div class="spinner"></div>
+          <span>AI 识别中…</span>
+        </div>
+
+        <!-- detection boxes drawn here -->
+        <canvas id="detectionCanvas"></canvas>
+      </div>
+
+      <!-- glare tip -->
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div>
+          <strong>拍摄技巧：</strong>避免强光直射镜头引起反光。若光线不足，可侧面补光。
+          <br/>如 AI 计数有误，可使用下方的<strong>手动修正</strong>功能调整。
+        </div>
+      </div>
+
+      <!-- buttons -->
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="retakeBtn" style="display:none;" onclick="retake()">
+          ↩ 重拍
+        </button>
+        <button class="btn btn-primary" id="captureBtn" onclick="capture()">
+          📸 拍照识别
+        </button>
+      </div>
+
+      <div class="btn-row" id="uploadRow">
+        <button class="btn btn-secondary" onclick="triggerUpload()">
+          🖼️ 选择图片
+        </button>
+        <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileUpload(event)" />
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─────────── RESULT CARD ─────────── -->
+  <div class="card" id="resultCard">
+    <div class="card-header">
+      <span>🤖</span> AI 识别结果 / Detection Result
+    </div>
+    <div class="card-body">
+
+      <!-- summary stats -->
+      <div class="result-summary">
+        <div class="stat-box highlight">
+          <div class="stat-label">检测数量</div>
+          <div class="stat-value big" id="totalCountDisplay">—</div>
+          <div class="stat-unit">条龙虾 / lobsters</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">置信度</div>
+          <div class="stat-value" id="confidencePct">—</div>
+          <div class="stat-unit">AI confidence</div>
+        </div>
+      </div>
+
+      <!-- confidence bar -->
+      <div class="confidence-row">
+        <div class="confidence-label">置信度</div>
+        <div class="confidence-bar-wrap">
+          <div class="confidence-bar" id="confidenceBar" style="width:0%;background:#2ecc71;"></div>
+        </div>
+        <div class="confidence-pct" id="confidenceBarPct">0%</div>
+      </div>
+
+      <div class="section-sep" style="margin-bottom:12px;"></div>
+
+      <!-- species breakdown -->
+      <div style="font-size:12px;font-weight:700;color:var(--gray-3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">
+        分类明细 / Species Breakdown
+      </div>
+      <div class="species-list" id="speciesList"></div>
+
+    </div>
+  </div>
+
+  <!-- ─────────── ★ MANUAL EDIT CARD ─────────── -->
+  <div class="card" id="editSection">
+    <div class="card-header" style="background:linear-gradient(90deg,#e65100,#bf360c);">
+      <span>✏️</span> 手动修正 / Manual Edit
+    </div>
+    <div class="card-body">
+
+      <!-- why edit banner -->
+      <div class="edit-banner">
+        <div class="edit-banner-icon">⚠️</div>
+        <div class="edit-banner-text">
+          若因<strong>反光或遮挡</strong>导致 AI 识别不准，可在此手动调整各类龙虾的数量，
+          修正后的结果将被保存至记录。
+          <br/><em>If glare or occlusion caused mis-detection, adjust counts below.</em>
+        </div>
+      </div>
+
+      <!-- per-species steppers -->
+      <div class="edit-grid" id="editGrid"></div>
+
+      <!-- corrected total -->
+      <div class="edit-total-row">
+        <div>
+          <div class="edit-total-label">修正后总计 / Corrected Total</div>
+          <div style="font-size:11px;color:#90caf9;margin-top:2px;">AI 原始: <span id="editOriginalTotal">—</span> 条</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="edit-delta zero" id="editDelta">±0</div>
+          <div class="edit-total-value" id="editTotalValue">—</div>
+        </div>
+      </div>
+
+      <!-- action buttons -->
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="resetEdit()">↺ 还原</button>
+        <button class="btn btn-success" onclick="confirmEdit()">✔ 确认修正</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─────────── HISTORY CARD ─────────── -->
+  <div class="card" id="historySection">
+    <div class="card-header">
+      <span>📋</span> 历史记录 / History
+    </div>
+    <div class="card-body">
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- toast -->
+<div id="toast"></div>
+
+<script>
+/* ───────────── Constants ───────────── */
+const SPECIES = [
+  { name: '波纹龙虾', en: 'Panulirus homarus', color: '#e74c3c' },
+  { name: '中国龙虾', en: 'Panulirus stimpsoni', color: '#3498db' },
+  { name: '锦绣龙虾', en: 'Panulirus ornatus', color: '#9b59b6' },
+  { name: '密毛龙虾', en: 'Panulirus penicillatus', color: '#f39c12' },
+];
+
+/* ───────────── State ───────────── */
+let stream        = null;
+let capturedBlob  = null;
+let capturedDataURL = null;
+let currentResult = null;   // { total, confidence, species:[{name,en,color,count}] }
+let editCounts    = [];     // mutable copy for the edit section
+let history       = [];     // array of saved records
+
+/* ───────────── Camera init ───────────── */
+async function initCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false
+    });
+    const video = document.getElementById('videoEl');
+    video.srcObject = stream;
+  } catch (e) {
+    showToast('无法访问摄像头，请使用上传图片功能 📁');
+    document.getElementById('captureBtn').disabled = true;
+  }
+}
+
+function triggerUpload() { document.getElementById('fileInput').click(); }
+
+function handleFileUpload(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    capturedDataURL = e.target.result;
+    showPreview(capturedDataURL);
+    runDetection();
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ───────────── Capture ───────────── */
+function capture() {
+  const video  = document.getElementById('videoEl');
+  const canvas = document.getElementById('canvasEl');
+  if (!stream && !capturedDataURL) { showToast('请先启用摄像头或选择图片'); return; }
+
+  canvas.width  = video.videoWidth  || 640;
+  canvas.height = video.videoHeight || 480;
+  const ctx = canvas.getContext('2d');
+
+  if (stream && video.readyState >= 2) {
+    ctx.drawImage(video, 0, 0);
+  } else {
+    ctx.fillStyle = '#1a2b3c';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  capturedDataURL = canvas.toDataURL('image/jpeg', 0.92);
+  showPreview(capturedDataURL);
+  runDetection();
+}
+
+function showPreview(dataURL) {
+  const preview = document.getElementById('previewEl');
+  preview.src = dataURL;
+  preview.style.display = 'block';
+  document.getElementById('videoEl').style.display = 'none';
+  document.getElementById('liveBadge').style.display = 'none';
+  document.getElementById('captureBadge').style.display = 'flex';
+  document.getElementById('captureBtn').style.display = 'none';
+  document.getElementById('retakeBtn').style.display = 'flex';
+  document.getElementById('uploadRow').style.display = 'none';
+}
+
+function retake() {
+  document.getElementById('previewEl').style.display = 'none';
+  document.getElementById('videoEl').style.display = 'block';
+  document.getElementById('liveBadge').style.display = 'flex';
+  document.getElementById('captureBadge').style.display = 'none';
+  document.getElementById('captureBtn').style.display = 'flex';
+  document.getElementById('retakeBtn').style.display = 'none';
+  document.getElementById('uploadRow').style.display = 'flex';
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('editSection').style.display = 'none';
+  document.getElementById('detectionCanvas').style.display = 'none';
+  currentResult = null;
+  capturedDataURL = null;
+}
+
+/* ───────────── Simulated AI Detection ───────────── */
+function runDetection() {
+  const overlay = document.getElementById('scanOverlay');
+  overlay.classList.add('active');
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('editSection').style.display = 'none';
+
+  /* Simulate network latency + inference time */
+  const delay = 1800 + Math.random() * 1200;
+  setTimeout(() => {
+    overlay.classList.remove('active');
+    const result = simulateAI();
+    currentResult = result;
+    renderResult(result);
+    renderEditSection(result);
+    drawDetectionBoxes(result);
+  }, delay);
+}
+
+function simulateAI() {
+  /* Randomised but realistic-looking result */
+  const confidence = 0.62 + Math.random() * 0.33;   // 62–95 %
+  const speciesCounts = SPECIES.map(sp => ({
+    ...sp,
+    count: Math.random() < 0.5 ? 0 : Math.floor(Math.random() * 8)
+  }));
+  /* guarantee at least 1 lobster total */
+  if (speciesCounts.every(s => s.count === 0)) {
+    speciesCounts[Math.floor(Math.random() * SPECIES.length)].count = Math.ceil(Math.random() * 4);
+  }
+  const total = speciesCounts.reduce((s, c) => s + c.count, 0);
+  return { total, confidence, species: speciesCounts };
+}
+
+/* ───────────── Render Result ───────────── */
+function renderResult(result) {
+  const pct = Math.round(result.confidence * 100);
+  document.getElementById('totalCountDisplay').textContent = result.total;
+  document.getElementById('confidencePct').textContent     = pct + '%';
+  document.getElementById('confidenceBarPct').textContent  = pct + '%';
+
+  const bar = document.getElementById('confidenceBar');
+  bar.style.width = pct + '%';
+  bar.style.background = pct >= 80 ? '#2ecc71' : pct >= 60 ? '#f39c12' : '#e74c3c';
+
+  const list = document.getElementById('speciesList');
+  list.innerHTML = '';
+  result.species.forEach(sp => {
+    if (sp.count === 0) return;
+    const row = document.createElement('div');
+    row.className = 'species-row';
+    row.innerHTML = `
+      <div class="species-dot" style="background:${sp.color}"></div>
+      <div class="species-name">
+        <div>${sp.name}</div>
+        <div style="font-size:11px;color:var(--gray-3);font-weight:400;">${sp.en}</div>
+      </div>
+      <div class="species-count">${sp.count}</div>`;
+    list.appendChild(row);
+  });
+
+  document.getElementById('resultCard').style.display = 'block';
+}
+
+/* ───────────── Detection Box Overlay ───────────── */
+function drawDetectionBoxes(result) {
+  const dc     = document.getElementById('detectionCanvas');
+  const wrap   = dc.parentElement;
+  dc.width     = wrap.offsetWidth;
+  dc.height    = wrap.offsetHeight;
+  dc.style.display = 'block';
+
+  const ctx = dc.getContext('2d');
+  ctx.clearRect(0, 0, dc.width, dc.height);
+
+  let placed = 0;
+  result.species.forEach(sp => {
+    for (let i = 0; i < sp.count; i++) {
+      const w  = dc.width  * (0.12 + Math.random() * 0.18);
+      const h  = dc.height * (0.12 + Math.random() * 0.16);
+      const x  = Math.random() * (dc.width  - w);
+      const y  = Math.random() * (dc.height - h);
+      const r  = hexToRgb(sp.color);
+
+      ctx.strokeStyle = sp.color;
+      ctx.lineWidth   = 2;
+      ctx.strokeRect(x, y, w, h);
+
+      ctx.fillStyle = `rgba(${r.r},${r.g},${r.b},0.18)`;
+      ctx.fillRect(x, y, w, h);
+
+      ctx.fillStyle   = sp.color;
+      ctx.font        = 'bold 11px sans-serif';
+      const label = `${sp.name} (${Math.round(result.confidence * 100)}%)`;
+      const tw = ctx.measureText(label).width;
+      ctx.fillRect(x, y - 18, tw + 8, 18);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, x + 4, y - 4);
+      placed++;
+    }
+  });
+}
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return {r,g,b};
+}
+
+/* ───────────── ★ Manual Edit Section ───────────── */
+function renderEditSection(result) {
+  editCounts = result.species.map(sp => ({ ...sp }));
+
+  document.getElementById('editOriginalTotal').textContent = result.total;
+  document.getElementById('editSection').style.display = 'block';
+
+  renderEditGrid();
+}
+
+function renderEditGrid() {
+  const grid = document.getElementById('editGrid');
+  grid.innerHTML = '';
+
+  editCounts.forEach((sp, idx) => {
+    const row = document.createElement('div');
+    row.className = 'edit-row' + (sp.count !== currentResult.species[idx].count ? ' modified' : '');
+    row.id = `edit-row-${idx}`;
+    row.innerHTML = `
+      <div class="edit-dot" style="background:${sp.color}"></div>
+      <div class="edit-species-name">
+        <div>${sp.name}</div>
+        <div style="font-size:11px;color:var(--gray-3);font-weight:400;">${sp.en}</div>
+      </div>
+      <div class="stepper">
+        <button class="stepper-btn" onclick="adjustCount(${idx}, -1)" ${sp.count <= 0 ? 'disabled' : ''}>−</button>
+        <div class="stepper-val" id="stepper-val-${idx}">${sp.count}</div>
+        <button class="stepper-btn" onclick="adjustCount(${idx}, +1)">＋</button>
+      </div>`;
+    grid.appendChild(row);
+  });
+
+  updateEditTotal();
+}
+
+function adjustCount(idx, delta) {
+  editCounts[idx].count = Math.max(0, editCounts[idx].count + delta);
+
+  /* update just the stepper value and row styling without full re-render */
+  document.getElementById(`stepper-val-${idx}`).textContent = editCounts[idx].count;
+  const row = document.getElementById(`edit-row-${idx}`);
+  row.className = 'edit-row' + (editCounts[idx].count !== currentResult.species[idx].count ? ' modified' : '');
+
+  /* update minus-button disabled state */
+  row.querySelector('.stepper-btn').disabled = editCounts[idx].count <= 0;
+
+  updateEditTotal();
+}
+
+function updateEditTotal() {
+  const corrected = editCounts.reduce((s, c) => s + c.count, 0);
+  const original  = currentResult.total;
+  const delta     = corrected - original;
+
+  document.getElementById('editTotalValue').textContent = corrected;
+
+  const deltaEl = document.getElementById('editDelta');
+  if (delta > 0) {
+    deltaEl.textContent = '+' + delta;
+    deltaEl.className = 'edit-delta positive';
+  } else if (delta < 0) {
+    deltaEl.textContent = delta;
+    deltaEl.className = 'edit-delta negative';
+  } else {
+    deltaEl.textContent = '±0';
+    deltaEl.className = 'edit-delta zero';
+  }
+}
+
+function resetEdit() {
+  editCounts = currentResult.species.map(sp => ({ ...sp }));
+  renderEditGrid();
+  showToast('已还原至 AI 原始结果');
+}
+
+function confirmEdit() {
+  const corrected     = editCounts.reduce((s, c) => s + c.count, 0);
+  const original      = currentResult.total;
+  const hasEdit       = corrected !== original;
+
+  /* Save to history */
+  saveHistory({
+    dataURL:   capturedDataURL,
+    original:  original,
+    corrected: corrected,
+    hasEdit:   hasEdit,
+    species:   editCounts.map(s => ({ ...s })),
+    time:      new Date()
+  });
+
+  /* Update the result display to show corrected total */
+  document.getElementById('totalCountDisplay').textContent = corrected;
+  currentResult.total = corrected;
+
+  /* Optionally update the species list display */
+  renderResultSpecies(editCounts);
+
+  const msg = hasEdit
+    ? `✔ 修正完成：${original} → ${corrected} 条`
+    : '✔ 已确认 AI 结果，数量无变化';
+  showToast(msg);
+
+  document.getElementById('editSection').style.display = 'none';
+}
+
+function renderResultSpecies(species) {
+  const list = document.getElementById('speciesList');
+  list.innerHTML = '';
+  species.forEach(sp => {
+    if (sp.count === 0) return;
+    const row = document.createElement('div');
+    row.className = 'species-row';
+    row.innerHTML = `
+      <div class="species-dot" style="background:${sp.color}"></div>
+      <div class="species-name">
+        <div>${sp.name}</div>
+        <div style="font-size:11px;color:var(--gray-3);font-weight:400;">${sp.en}</div>
+      </div>
+      <div class="species-count">${sp.count}</div>`;
+    list.appendChild(row);
+  });
+}
+
+/* ───────────── History ───────────── */
+function saveHistory(record) {
+  history.unshift(record);
+  renderHistory();
+}
+
+function renderHistory() {
+  const sec  = document.getElementById('historySection');
+  const list = document.getElementById('historyList');
+  sec.style.display = 'block';
+  list.innerHTML = '';
+
+  if (history.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div>暂无记录</div>`;
+    return;
+  }
+
+  history.forEach((rec, i) => {
+    const timeStr = rec.time.toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit' });
+    const dateStr = rec.time.toLocaleDateString('zh-CN', { month:'2-digit', day:'2-digit' });
+    const item    = document.createElement('div');
+    item.className = 'history-item' + (rec.hasEdit ? ' has-edit' : '');
+    item.innerHTML = `
+      <img class="history-thumb" src="${rec.dataURL || ''}" onerror="this.style.display='none'" />
+      <div class="history-info">
+        <div class="history-count">🦞 ${rec.corrected} 条</div>
+        <div class="history-meta">${dateStr} ${timeStr} · AI原始: ${rec.original} 条</div>
+      </div>
+      ${rec.hasEdit ? `<div class="history-edit-badge">已修正</div>` : ''}`;
+    list.appendChild(item);
+  });
+}
+
+/* ───────────── Toast ───────────── */
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+/* ───────────── Boot ───────────── */
+initCamera();
+</script>
+</body>
+</html>
