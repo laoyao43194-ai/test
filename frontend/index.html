@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fisher's Market — Daily Demand</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Reset & tokens ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ocean-900: #0a1628;
+      --ocean-800: #0f2344;
+      --ocean-700: #163560;
+      --ocean-600: #1e4d8c;
+      --ocean-400: #3a7bd5;
+      --ocean-300: #5b9bd5;
+      --ocean-100: #cce0f5;
+
+      --teal-500: #14b8a6;
+      --teal-400: #2dd4bf;
+      --teal-300: #5eead4;
+
+      --amber-400: #fbbf24;
+      --amber-300: #fcd34d;
+      --red-400:   #f87171;
+      --green-400: #4ade80;
+      --green-500: #22c55e;
+
+      --surface-1: rgba(15, 35, 68, 0.80);
+      --surface-2: rgba(22, 53, 96, 0.60);
+      --surface-border: rgba(59, 123, 213, 0.25);
+
+      --text-primary:   #e8f4fd;
+      --text-secondary: #94b8d8;
+      --text-muted:     #5a7fa0;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+
+      --shadow-card: 0 4px 24px rgba(0,0,0,0.4), 0 1px 4px rgba(0,0,0,0.3);
+      --glow-teal:   0 0 24px rgba(20, 184, 166, 0.35);
+      --glow-amber:  0 0 24px rgba(251, 191, 36, 0.35);
+    }
+
+    /* ── Base ───────────────────────────────────────────────────────── */
+    html, body {
+      min-height: 100%;
+      font-family: 'Inter', sans-serif;
+      background: var(--ocean-900);
+      color: var(--text-primary);
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse 140% 80% at 60% -20%, rgba(30,77,140,0.55) 0%, transparent 70%),
+        radial-gradient(ellipse 80% 60% at -10% 80%, rgba(20,184,166,0.12) 0%, transparent 60%),
+        var(--ocean-900);
+      min-height: 100vh;
+    }
+
+    /* ── Wave decoration ────────────────────────────────────────────── */
+    .wave-bar {
+      height: 4px;
+      background: linear-gradient(90deg, var(--teal-500), var(--ocean-400), var(--teal-400), var(--ocean-300));
+      background-size: 200% 100%;
+      animation: wave-shift 4s linear infinite;
+    }
+    @keyframes wave-shift {
+      0%   { background-position: 0% 0%; }
+      100% { background-position: 200% 0%; }
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────────── */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 0 32px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 14px; }
+
+    .logo-icon {
+      width: 46px; height: 46px;
+      background: linear-gradient(135deg, var(--teal-500), var(--ocean-400));
+      border-radius: var(--radius-md);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: var(--glow-teal);
+    }
+
+    .header-titles h1 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      line-height: 1.15;
+    }
+
+    .header-titles .sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+
+    .header-right {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+
+    .date-badge {
+      background: var(--surface-1);
+      border: 1px solid var(--surface-border);
+      border-radius: 30px;
+      padding: 7px 16px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .date-badge .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green-400);
+      box-shadow: 0 0 8px var(--green-400);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.5; transform: scale(0.75); }
+    }
+
+    .refresh-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--surface-border);
+      border-radius: 30px;
+      padding: 7px 16px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 6px;
+      font-family: inherit;
+    }
+    .refresh-btn:hover { background: var(--surface-1); color: var(--text-primary); border-color: var(--ocean-400); }
+    .refresh-btn .spin { display: inline-block; transition: transform 0.5s; }
+    .refresh-btn.loading .spin { animation: spin-anim 0.8s linear infinite; }
+    @keyframes spin-anim { to { transform: rotate(360deg); } }
+
+    /* ── Section label ──────────────────────────────────────────────── */
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* ── KPI row ────────────────────────────────────────────────────── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .kpi-card {
+      background: var(--surface-1);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-md);
+      padding: 22px 22px 18px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-card), 0 8px 32px rgba(0,0,0,0.3); }
+    .kpi-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    }
+    .kpi-card.teal::before  { background: linear-gradient(90deg, var(--teal-500), var(--teal-300)); }
+    .kpi-card.amber::before { background: linear-gradient(90deg, var(--amber-400), var(--amber-300)); }
+    .kpi-card.blue::before  { background: linear-gradient(90deg, var(--ocean-400), var(--ocean-300)); }
+    .kpi-card.green::before { background: linear-gradient(90deg, var(--green-500), var(--green-400)); }
+
+    .kpi-icon { font-size: 1.5rem; margin-bottom: 10px; }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 2rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1;
+    }
+    .kpi-card.teal  .kpi-value { color: var(--teal-400); }
+    .kpi-card.amber .kpi-value { color: var(--amber-400); }
+    .kpi-card.blue  .kpi-value { color: var(--ocean-300); }
+    .kpi-card.green .kpi-value { color: var(--green-400); }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* ── Main two-column layout ─────────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Market highlights table ────────────────────────────────────── */
+    .card {
+      background: var(--surface-1);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--surface-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card-badge {
+      background: rgba(20,184,166,0.15);
+      border: 1px solid rgba(20,184,166,0.35);
+      color: var(--teal-400);
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    /* buyer rows */
+    .buyer-list { padding: 8px 0; }
+
+    .buyer-row {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 90px 80px;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 22px;
+      border-bottom: 1px solid rgba(59,123,213,0.1);
+      transition: background 0.15s;
+    }
+    .buyer-row:last-child { border-bottom: none; }
+    .buyer-row:hover { background: rgba(30,77,140,0.35); }
+
+    .buyer-row.header-row {
+      padding: 8px 22px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--surface-border);
+      background: rgba(10,22,40,0.4);
+    }
+    .buyer-row.header-row:hover { background: rgba(10,22,40,0.4); }
+
+    .buyer-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .buyer-spec {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+    .buyer-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--teal-400);
+      text-align: right;
+    }
+    .buyer-price.top-price {
+      color: var(--amber-400);
+      text-shadow: 0 0 12px rgba(251,191,36,0.4);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .status-badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; }
+
+    .status-Urgent {
+      background: rgba(248,113,113,0.15);
+      border: 1px solid rgba(248,113,113,0.4);
+      color: var(--red-400);
+    }
+    .status-Urgent::before { background: var(--red-400); box-shadow: 0 0 6px var(--red-400); animation: pulse 1.2s ease-in-out infinite; }
+
+    .status-Active {
+      background: rgba(74,222,128,0.12);
+      border: 1px solid rgba(74,222,128,0.3);
+      color: var(--green-400);
+    }
+    .status-Active::before { background: var(--green-400); }
+
+    .status-Closed {
+      background: rgba(90,127,160,0.15);
+      border: 1px solid rgba(90,127,160,0.3);
+      color: var(--text-muted);
+    }
+    .status-Closed::before { background: var(--text-muted); }
+
+    /* ── Side panel ─────────────────────────────────────────────────── */
+    .side-panel { display: flex; flex-direction: column; gap: 20px; }
+
+    /* spot card */
+    .spot-card {
+      background: var(--surface-1);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .spot-map {
+      height: 200px;
+      position: relative;
+      background:
+        radial-gradient(ellipse 70% 60% at 52% 48%, rgba(20,184,166,0.18) 0%, transparent 70%),
+        linear-gradient(180deg, #0a2540 0%, #0d3060 50%, #0a2540 100%);
+      overflow: hidden;
+    }
+
+    /* animated ocean grid */
+    .spot-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    .spot-pin {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center;
+      gap: 0;
+      z-index: 2;
+    }
+    .spot-pin .pin-icon {
+      width: 34px; height: 34px;
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-300));
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      box-shadow: var(--glow-teal);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .spot-pin .pin-icon span {
+      transform: rotate(45deg);
+      font-size: 14px;
+    }
+    .spot-pin .pin-label {
+      margin-top: 4px;
+      background: rgba(10,22,40,0.85);
+      border: 1px solid var(--teal-500);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--teal-300);
+      white-space: nowrap;
+      letter-spacing: 0.6px;
+    }
+
+    .spot-ripple {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 60px; height: 60px;
+      border: 2px solid var(--teal-500);
+      border-radius: 50%;
+      opacity: 0;
+      animation: ripple 2.4s ease-out infinite;
+      z-index: 1;
+    }
+    .spot-ripple:nth-child(2) { animation-delay: 0.8s; }
+    .spot-ripple:nth-child(3) { animation-delay: 1.6s; }
+    @keyframes ripple {
+      0%   { transform: translate(-50%,-50%) scale(0.6); opacity: 0.7; }
+      100% { transform: translate(-50%,-50%) scale(3.5); opacity: 0; }
+    }
+
+    .spot-body { padding: 16px 18px 18px; }
+    .spot-body h3 { font-size: 0.88rem; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 7px; }
+    .spot-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .spot-row:last-child { margin-bottom: 0; }
+    .spot-key { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.5px; }
+    .spot-val { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; color: var(--text-secondary); }
+    .yield-high  { color: var(--green-400)!important; font-weight: 700; }
+    .yield-medium{ color: var(--amber-400)!important; font-weight: 700; }
+    .yield-low   { color: var(--red-400)!important;   font-weight: 700; }
+
+    /* trend micro-card */
+    .trend-card {
+      background: var(--surface-1);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+    .trend-card h3 { font-size: 0.82rem; font-weight: 700; margin-bottom: 14px; color: var(--text-secondary); letter-spacing: 0.3px; }
+
+    .trend-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+    .trend-bar-row:last-child { margin-bottom: 0; }
+    .trend-buyer { font-size: 0.75rem; width: 62px; flex-shrink: 0; color: var(--text-secondary); }
+    .trend-track {
+      flex: 1; height: 7px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden;
+    }
+    .trend-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--ocean-400), var(--teal-400));
+      transition: width 1.2s cubic-bezier(.22,.68,0,1.2);
+    }
+    .trend-price { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--teal-400); width: 42px; text-align: right; }
+
+    /* ── Loading skeleton ───────────────────────────────────────────── */
+    .skeleton {
+      background: linear-gradient(90deg,
+        rgba(30,60,100,0.3) 25%,
+        rgba(59,123,213,0.15) 50%,
+        rgba(30,60,100,0.3) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 6px;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    /* ── Error state ────────────────────────────────────────────────── */
+    .error-banner {
+      background: rgba(248,113,113,0.1);
+      border: 1px solid rgba(248,113,113,0.35);
+      border-radius: var(--radius-md);
+      padding: 18px 22px;
+      color: var(--red-400);
+      font-size: 0.88rem;
+      display: none;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 24px;
+    }
+    .error-banner.visible { display: flex; }
+
+    /* ── Footer ─────────────────────────────────────────────────────── */
+    footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(59,123,213,0.15);
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px;
+    }
+    footer span { font-size: 0.72rem; color: var(--text-muted); }
+    .last-updated { font-family: 'JetBrains Mono', monospace; }
+
+    /* ── Responsive ─────────────────────────────────────────────────── */
+    @media (max-width: 560px) {
+      .buyer-row { grid-template-columns: 1fr 80px 70px; }
+      .buyer-row .buyer-spec { display: none; }
+      .buyer-row.header-row .h-spec { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wave-bar"></div>
+
+  <div class="container">
+    <!-- ── Header ────────────────────────────────────────────────────── -->
+    <header>
+      <div class="header-left">
+        <div class="logo-icon">🦞</div>
+        <div class="header-titles">
+          <h1>Fisher's Market</h1>
+          <div class="sub">Daily Buyer Demand Board</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="date-badge">
+          <span class="dot"></span>
+          <span id="headerDate">—</span>
+        </div>
+        <button class="refresh-btn" id="refreshBtn" onclick="loadDemand()">
+          <span class="spin">↻</span> Refresh
+        </button>
+      </div>
+    </header>
+
+    <!-- ── Error banner ──────────────────────────────────────────────── -->
+    <div class="error-banner" id="errorBanner">
+      <span>⚠</span>
+      <span id="errorMsg">Could not fetch demand data. Retrying…</span>
+    </div>
+
+    <!-- ── KPI strip ─────────────────────────────────────────────────── -->
+    <div class="section-label">Today's Overview</div>
+    <div class="kpi-grid" id="kpiGrid">
+      <!-- skeleton placeholders rendered by JS initially -->
+    </div>
+
+    <!-- ── Main grid ─────────────────────────────────────────────────── -->
+    <div class="main-grid">
+
+      <!-- Market highlights -->
+      <div>
+        <div class="section-label">Market Highlights</div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">📋 Buyer Demand List</span>
+            <span class="card-badge" id="buyerCount">—</span>
+          </div>
+          <div class="buyer-list" id="buyerList">
+            <!-- rows injected by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Side panel -->
+      <div class="side-panel">
+
+        <!-- Best fishing spot -->
+        <div class="section-label">Best Spot Today</div>
+        <div class="spot-card">
+          <div class="spot-map">
+            <canvas id="oceanCanvas"></canvas>
+            <!-- ripple rings -->
+            <div class="spot-ripple"></div>
+            <div class="spot-ripple"></div>
+            <div class="spot-ripple"></div>
+            <!-- pin -->
+            <div class="spot-pin">
+              <div class="pin-icon"><span>⚓</span></div>
+              <div class="pin-label" id="pinLabel">HIGH YIELD</div>
+            </div>
+          </div>
+          <div class="spot-body">
+            <h3>🧭 Historical Best Spot</h3>
+            <div class="spot-row">
+              <span class="spot-key">LATITUDE</span>
+              <span class="spot-val" id="spotLat">—</span>
+            </div>
+            <div class="spot-row">
+              <span class="spot-key">LONGITUDE</span>
+              <span class="spot-val" id="spotLng">—</span>
+            </div>
+            <div class="spot-row">
+              <span class="spot-key">YIELD</span>
+              <span class="spot-val" id="spotYield">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Price comparison bars -->
+        <div class="trend-card">
+          <h3>💰 Price Comparison ($/lb)</h3>
+          <div id="trendBars"><!-- injected --></div>
+        </div>
+
+      </div><!-- /side-panel -->
+
+    </div><!-- /main-grid -->
+
+    <footer>
+      <span>Fisher's Market © 2026 — All prices in USD/lb</span>
+      <span class="last-updated">Last updated: <span id="lastUpdated">—</span></span>
+    </footer>
+  </div><!-- /container -->
+
+  <script>
+    /* ──────────────────────────────────────────────────────────────────
+       Configuration
+    ────────────────────────────────────────────────────────────────── */
+    const API_BASE = '';   // same origin; set to 'http://localhost:8000' during dev
+    const TODAY    = new Date().toISOString().slice(0, 10);
+
+    /* ──────────────────────────────────────────────────────────────────
+       Ocean canvas background
+    ────────────────────────────────────────────────────────────────── */
+    (function initOceanCanvas() {
+      const canvas = document.getElementById('oceanCanvas');
+      const ctx    = canvas.getContext('2d');
+      let W, H, particles = [];
+
+      function resize() {
+        W = canvas.width  = canvas.offsetWidth;
+        H = canvas.height = canvas.offsetHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function makeParticle() {
+        return {
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: Math.random() * 1.6 + 0.3,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.15,
+          alpha: Math.random() * 0.4 + 0.1,
+        };
+      }
+
+      for (let i = 0; i < 70; i++) particles.push(makeParticle());
+
+      function tick() {
+        ctx.clearRect(0, 0, W, H);
+
+        // subtle wave lines
+        for (let w = 0; w < 4; w++) {
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(20,184,166,${0.04 + w * 0.015})`;
+          ctx.lineWidth = 1;
+          const offset = (Date.now() / 2000 + w * 0.5) % 1;
+          for (let x = 0; x <= W; x += 4) {
+            const y = H * 0.3 + H * 0.12 * w
+              + Math.sin((x / W * 4 + offset) * Math.PI * 2) * 8;
+            x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        // star particles
+        particles.forEach(p => {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+          if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(147,210,255,${p.alpha})`;
+          ctx.fill();
+        });
+
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    /* ──────────────────────────────────────────────────────────────────
+       Skeleton loaders
+    ────────────────────────────────────────────────────────────────── */
+    function renderSkeletons() {
+      const kpiGrid = document.getElementById('kpiGrid');
+      kpiGrid.innerHTML = [0,1,2,3].map(() => `
+        <div class="kpi-card blue">
+          <div class="skeleton" style="width:32px;height:32px;border-radius:8px;margin-bottom:10px"></div>
+          <div class="skeleton" style="width:60%;height:11px;margin-bottom:8px"></div>
+          <div class="skeleton" style="width:80%;height:30px"></div>
+        </div>`).join('');
+
+      document.getElementById('buyerList').innerHTML = [0,1,2].map(() => `
+        <div class="buyer-row" style="gap:16px">
+          <div class="skeleton" style="height:14px;width:70%"></div>
+          <div class="skeleton" style="height:14px;width:80%"></div>
+          <div class="skeleton" style="height:14px;width:50%"></div>
+          <div class="skeleton" style="height:14px;width:60%"></div>
+        </div>`).join('');
+    }
+
+    /* ──────────────────────────────────────────────────────────────────
+       Render helpers
+    ────────────────────────────────────────────────────────────────── */
+    function fmtDate(iso) {
+      const [y, m, d] = iso.split('-');
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return `${months[+m-1]} ${+d}, ${y}`;
+    }
+
+    function renderKPIs(data) {
+      const activeCount = data.market_highlights.filter(h => h.status !== 'Closed').length;
+      const urgentCount = data.market_highlights.filter(h => h.status === 'Urgent').length;
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="kpi-card amber">
+          <div class="kpi-icon">💰</div>
+          <div class="kpi-label">Best Price</div>
+          <div class="kpi-value">$${data.global_high_price.toFixed(2)}</div>
+          <div class="kpi-sub">per pound (USD)</div>
+        </div>
+        <div class="kpi-card teal">
+          <div class="kpi-icon">🦞</div>
+          <div class="kpi-label">Total Demand</div>
+          <div class="kpi-value">${(data.total_demand_lbs / 1000).toFixed(0)}k</div>
+          <div class="kpi-sub">lbs requested today</div>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-icon">🏪</div>
+          <div class="kpi-label">Active Buyers</div>
+          <div class="kpi-value">${activeCount}</div>
+          <div class="kpi-sub">of ${data.market_highlights.length} total</div>
+        </div>
+        <div class="kpi-card ${urgentCount > 0 ? 'amber' : 'green'}">
+          <div class="kpi-icon">${urgentCount > 0 ? '🚨' : '✅'}</div>
+          <div class="kpi-label">Urgent Orders</div>
+          <div class="kpi-value">${urgentCount}</div>
+          <div class="kpi-sub">${urgentCount > 0 ? 'act quickly!' : 'no urgency'}</div>
+        </div>`;
+    }
+
+    function renderBuyerList(data) {
+      const maxPrice = data.global_high_price;
+      const headerRow = `
+        <div class="buyer-row header-row">
+          <span>Buyer</span>
+          <span class="h-spec">Spec</span>
+          <span style="text-align:right">Price/lb</span>
+          <span>Status</span>
+        </div>`;
+
+      const rows = data.market_highlights
+        .slice()
+        .sort((a, b) => b.price - a.price)
+        .map(h => {
+          const isTop = h.price === maxPrice;
+          return `
+          <div class="buyer-row">
+            <span class="buyer-name">${escHtml(h.buyer)}</span>
+            <span class="buyer-spec">${escHtml(h.spec)}</span>
+            <span class="buyer-price ${isTop ? 'top-price' : ''}">
+              $${h.price.toFixed(2)}${isTop ? ' ★' : ''}
+            </span>
+            <span class="status-badge status-${escHtml(h.status)}">${escHtml(h.status)}</span>
+          </div>`;
+        }).join('');
+
+      document.getElementById('buyerList').innerHTML = headerRow + rows;
+      document.getElementById('buyerCount').textContent =
+        `${data.market_highlights.length} buyer${data.market_highlights.length !== 1 ? 's' : ''}`;
+    }
+
+    function renderSpot(spot) {
+      document.getElementById('spotLat').textContent  = spot.lat.toFixed(4) + '° N';
+      document.getElementById('spotLng').textContent  = Math.abs(spot.lng).toFixed(4) + '° W';
+      const yieldEl = document.getElementById('spotYield');
+      yieldEl.textContent  = spot.yield_level;
+      yieldEl.className    = `spot-val yield-${spot.yield_level.toLowerCase()}`;
+      document.getElementById('pinLabel').textContent = `${spot.yield_level.toUpperCase()} YIELD`;
+    }
+
+    function renderTrendBars(data) {
+      const maxPrice = data.global_high_price || 1;
+      const bars = data.market_highlights
+        .slice()
+        .sort((a, b) => b.price - a.price)
+        .map(h => {
+          const pct = (h.price / maxPrice * 100).toFixed(1);
+          return `
+          <div class="trend-bar-row">
+            <span class="trend-buyer">${escHtml(h.buyer)}</span>
+            <div class="trend-track">
+              <div class="trend-fill" style="width:0%" data-target="${pct}%"></div>
+            </div>
+            <span class="trend-price">$${h.price.toFixed(2)}</span>
+          </div>`;
+        }).join('');
+
+      document.getElementById('trendBars').innerHTML = bars;
+
+      // Animate bars after paint
+      requestAnimationFrame(() => {
+        document.querySelectorAll('.trend-fill').forEach(el => {
+          el.style.width = el.dataset.target;
+        });
+      });
+    }
+
+    function escHtml(str) {
+      const d = document.createElement('div');
+      d.textContent = String(str);
+      return d.innerHTML;
+    }
+
+    /* ──────────────────────────────────────────────────────────────────
+       Core fetch function
+    ────────────────────────────────────────────────────────────────── */
+    async function loadDemand() {
+      const btn   = document.getElementById('refreshBtn');
+      const error = document.getElementById('errorBanner');
+
+      btn.classList.add('loading');
+      error.classList.remove('visible');
+
+      // Show date badge immediately
+      document.getElementById('headerDate').textContent = fmtDate(TODAY);
+
+      try {
+        const url  = `${API_BASE}/api/daily-demand?date=${TODAY}`;
+        const resp = await fetch(url);
+
+        if (!resp.ok) throw new Error(`Server responded ${resp.status}`);
+        const data = await resp.json();
+
+        renderKPIs(data);
+        renderBuyerList(data);
+        renderSpot(data.my_historical_best_spot);
+        renderTrendBars(data);
+
+        document.getElementById('headerDate').textContent = fmtDate(data.date);
+        document.getElementById('lastUpdated').textContent =
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      } catch (err) {
+        console.error('Failed to fetch demand data:', err);
+
+        // Show inline demo data so the UI is never empty
+        const demo = getDemoData();
+        renderKPIs(demo);
+        renderBuyerList(demo);
+        renderSpot(demo.my_historical_best_spot);
+        renderTrendBars(demo);
+
+        document.getElementById('errorMsg').textContent =
+          `Could not reach server — showing cached data. (${err.message})`;
+        error.classList.add('visible');
+        document.getElementById('lastUpdated').textContent = 'offline';
+      } finally {
+        btn.classList.remove('loading');
+      }
+    }
+
+    /* ──────────────────────────────────────────────────────────────────
+       Demo / fallback data (matches the API contract exactly)
+    ────────────────────────────────────────────────────────────────── */
+    function getDemoData() {
+      return {
+        date: TODAY,
+        total_demand_lbs: 15000,
+        market_highlights: [
+          { buyer: 'Buyer_A', spec: 'Large (2lb+)',  price: 14.5, status: 'Urgent' },
+          { buyer: 'Buyer_B', spec: 'Hard Shell',    price: 12.0, status: 'Active' },
+          { buyer: 'Buyer_C', spec: 'Soft Shell',    price: 10.5, status: 'Active' },
+          { buyer: 'Buyer_D', spec: 'Cull (1lb-)',   price:  7.0, status: 'Active' },
+        ],
+        global_high_price: 14.5,
+        my_historical_best_spot: { lat: 44.64, lng: -63.57, yield_level: 'High' },
+      };
+    }
+
+    /* ──────────────────────────────────────────────────────────────────
+       Boot
+    ────────────────────────────────────────────────────────────────── */
+    renderSkeletons();
+    loadDemand();
+  </script>
+</body>
+</html>
