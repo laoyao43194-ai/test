@@ -2,3 +2,9 @@ lobster_measurement/__pycache__/
 tests/__pycache__/
 __pycache__/
 *.pyc
+
+# Model weights (auto-downloaded, not tracked)
+*.pt
+*.pth
+*.onnx
+*.weights
