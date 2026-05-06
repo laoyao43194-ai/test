@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>渔获平台 — 赏金看板</title>
+  <style>
+    /* ── Reset & tokens ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ocean-deep:   #0a1628;
+      --ocean-mid:    #0d2240;
+      --ocean-light:  #163556;
+      --wave:         #1e4976;
+      --accent:       #00d4ff;
+      --accent-glow:  rgba(0, 212, 255, 0.25);
+      --gold:         #ffd166;
+      --gold-glow:    rgba(255, 209, 102, 0.3);
+      --green:        #06d6a0;
+      --red:          #ef476f;
+      --text-primary: #e8f4fd;
+      --text-muted:   #7bafc9;
+      --card-bg:      rgba(13, 34, 64, 0.85);
+      --card-border:  rgba(0, 212, 255, 0.18);
+      --radius:       12px;
+      --radius-sm:    8px;
+      --shadow:       0 4px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    body {
+      background: var(--ocean-deep);
+      color: var(--text-primary);
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated ocean background ──────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(30, 73, 118, 0.45) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 30% at 80% 20%, rgba(0, 212, 255, 0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), #0077b6);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+    .header-title h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--text-primary);
+    }
+    .header-title p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .header-date {
+      text-align: right;
+    }
+    .header-date .date-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+    .header-date .date-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* ── KPI strip ───────────────────────────────────────────────── */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+    .kpi-card.accent::before  { background: linear-gradient(90deg, var(--accent), transparent); }
+    .kpi-card.gold::before    { background: linear-gradient(90deg, var(--gold), transparent); }
+    .kpi-card.green::before   { background: linear-gradient(90deg, var(--green), transparent); }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 8px;
+    }
+    .kpi-value {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .kpi-card.accent .kpi-value { color: var(--accent); }
+    .kpi-card.gold   .kpi-value { color: var(--gold);   }
+    .kpi-card.green  .kpi-value { color: var(--green);  }
+    .kpi-unit {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* ── Section titles ──────────────────────────────────────────── */
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 14px;
+    }
+    .section-title .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* ── Market highlights table ─────────────────────────────────── */
+    .highlights-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .highlight-row {
+      display: grid;
+      grid-template-columns: 1fr 2fr 140px 120px;
+      align-items: center;
+      gap: 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-sm);
+      padding: 14px 20px;
+      backdrop-filter: blur(8px);
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .highlight-row:hover { border-color: var(--accent); transform: translateX(3px); }
+    .highlight-row.top-pick { border-color: rgba(255, 209, 102, 0.5); }
+    .highlight-row.top-pick .badge-rank {
+      background: var(--gold);
+      color: var(--ocean-deep);
+    }
+
+    .buyer-col { display: flex; align-items: center; gap: 10px; }
+    .buyer-avatar {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      background: var(--ocean-light);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--accent);
+      border: 1px solid var(--card-border);
+      flex-shrink: 0;
+    }
+    .buyer-name { font-weight: 600; font-size: 14px; }
+    .buyer-notes { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .spec-col .spec-tag {
+      display: inline-block;
+      background: rgba(0, 212, 255, 0.1);
+      border: 1px solid rgba(0, 212, 255, 0.25);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--accent);
+    }
+    .spec-col .qty {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .price-col {
+      text-align: right;
+    }
+    .price-value {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+    .price-unit { font-size: 11px; color: var(--text-muted); }
+
+    .status-col { text-align: right; }
+    .badge-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-status .pulse {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+    }
+    .badge-status.urgent {
+      background: rgba(239, 71, 111, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(239, 71, 111, 0.4);
+    }
+    .badge-status.urgent .pulse { background: var(--red); animation: blink 1s infinite; }
+    .badge-status.active {
+      background: rgba(6, 214, 160, 0.12);
+      color: var(--green);
+      border: 1px solid rgba(6, 214, 160, 0.35);
+    }
+    .badge-status.active .pulse { background: var(--green); }
+    .badge-status.filled {
+      background: rgba(123, 175, 201, 0.1);
+      color: var(--text-muted);
+      border: 1px solid rgba(123, 175, 201, 0.2);
+    }
+    .badge-status.closed { opacity: 0.45; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    /* ── Highlights table header ─────────────────────────────────── */
+    .highlights-header {
+      display: grid;
+      grid-template-columns: 1fr 2fr 140px 120px;
+      gap: 16px;
+      padding: 0 20px 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+    }
+    .highlights-header > :last-child { text-align: right; }
+    .highlights-header > :nth-last-child(2) { text-align: right; }
+
+    /* ── Bottom panel: map + actions ─────────────────────────────── */
+    .bottom-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 680px) { .bottom-panel { grid-template-columns: 1fr; } }
+
+    .panel-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 20px;
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+    }
+
+    /* Map placeholder */
+    .map-container {
+      position: relative;
+      height: 200px;
+      background: var(--ocean-mid);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      margin-top: 14px;
+    }
+    .map-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.06) 1px, transparent 1px);
+      background-size: 30px 30px;
+    }
+    .map-spot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+    }
+    .map-spot-ring {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      animation: radar 2s ease-out infinite;
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .map-spot-dot {
+      width: 10px; height: 10px;
+      background: var(--gold);
+      border-radius: 50%;
+      box-shadow: 0 0 12px var(--gold-glow);
+    }
+    @keyframes radar {
+      0%   { width: 10px; height: 10px; opacity: 1; }
+      100% { width: 60px; height: 60px; opacity: 0; }
+    }
+    .map-coords {
+      position: absolute;
+      bottom: 8px; left: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: 'Courier New', monospace;
+    }
+    .map-yield-badge {
+      position: absolute;
+      top: 8px; right: 8px;
+      background: rgba(255, 209, 102, 0.15);
+      border: 1px solid rgba(255, 209, 102, 0.4);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    /* Quick-action buttons */
+    .action-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--ocean-light);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+    .action-btn:hover { background: var(--wave); border-color: var(--accent); }
+    .action-btn-left { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
+    .action-btn-icon { font-size: 18px; }
+    .action-btn-arrow { color: var(--text-muted); font-size: 16px; }
+
+    /* ── Loading / error states ──────────────────────────────────── */
+    .state-overlay {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      min-height: 300px;
+      color: var(--text-muted);
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--ocean-light);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Responsive tweaks ───────────────────────────────────────── */
+    @media (max-width: 760px) {
+      .highlight-row { grid-template-columns: 1fr 1fr; row-gap: 10px; }
+      .highlights-header { display: none; }
+      .price-col { text-align: left; }
+      .status-col { text-align: left; }
+    }
+    @media (max-width: 480px) {
+      .kpi-strip { grid-template-columns: 1fr 1fr; }
+      .highlight-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="page" id="app">
+  <div class="state-overlay" id="loading-state">
+    <div class="spinner"></div>
+    <p>正在加载赏金看板…</p>
+  </div>
+</div>
+
+<script>
+const API_BASE = '';  // same origin; change to full URL in production
+
+async function fetchBountyBoard(dateStr) {
+  const url = dateStr
+    ? `${API_BASE}/api/bounty-board/${dateStr}`
+    : `${API_BASE}/api/bounty-board`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function statusClass(s) {
+  return { Urgent: 'urgent', Active: 'active', Filled: 'filled', Closed: 'closed' }[s] || 'active';
+}
+function statusLabel(s) {
+  return { Urgent: '紧急', Active: '招募中', Filled: '已满', Closed: '已关闭' }[s] || s;
+}
+
+function renderHighlightRow(h, idx) {
+  const isTop = idx === 0;
+  const sc = statusClass(h.status);
+  const qtyStr = h.quantity_lbs != null
+    ? `需求量: ${h.quantity_lbs.toLocaleString()} lbs`
+    : '数量: 开放';
+  const initial = h.buyer.replace('Buyer_', '').charAt(0);
+  return `
+    <div class="highlight-row${isTop ? ' top-pick' : ''}">
+      <div class="buyer-col">
+        <div class="buyer-avatar">${initial}</div>
+        <div>
+          <div class="buyer-name">${h.buyer}</div>
+          ${h.notes ? `<div class="buyer-notes">${h.notes}</div>` : ''}
+        </div>
+      </div>
+      <div class="spec-col">
+        <span class="spec-tag">${h.spec}</span>
+        <div class="qty">${qtyStr}</div>
+      </div>
+      <div class="price-col">
+        <div class="price-value">$${h.price.toFixed(2)}</div>
+        <div class="price-unit">/ lb</div>
+      </div>
+      <div class="status-col">
+        <span class="badge-status ${sc}">
+          <span class="pulse"></span>${statusLabel(h.status)}
+        </span>
+      </div>
+    </div>`;
+}
+
+function renderMap(spot) {
+  if (!spot) return `<div style="height:200px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;">暂无历史数据</div>`;
+  // Map the lat/lng to a percentage position inside the container (rough visual only)
+  const xPct = ((spot.lng + 180) / 360 * 100).toFixed(1);
+  const yPct = ((90 - spot.lat) / 180 * 100).toFixed(1);
+  return `
+    <div class="map-container">
+      <div class="map-grid"></div>
+      <div class="map-spot" style="left:${xPct}%;top:${yPct}%">
+        <div class="map-spot-ring"></div>
+        <div class="map-spot-dot"></div>
+      </div>
+      <div class="map-coords">
+        ${spot.lat.toFixed(4)}°N &nbsp; ${Math.abs(spot.lng).toFixed(4)}°W
+        ${spot.last_visited ? `&nbsp;·&nbsp; 最近: ${spot.last_visited}` : ''}
+      </div>
+      <div class="map-yield-badge">产量: ${spot.yield ?? spot.yield_level ?? '—'}</div>
+    </div>`;
+}
+
+function renderBoard(data) {
+  const dateObj = new Date(data.date + 'T00:00:00');
+  const dateDisplay = dateObj.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const rowsHTML = (data.market_highlights || [])
+    .map((h, i) => renderHighlightRow(h, i))
+    .join('');
+
+  const spot = data.my_historical_best_spot;
+
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <div class="logo-icon">🦞</div>
+        <div class="header-title">
+          <h1>赏金看板</h1>
+          <p>渔获交易平台 · 实时买家需求</p>
+        </div>
+      </div>
+      <div class="header-date">
+        <div class="date-value">${dateDisplay}</div>
+        <div class="date-label">今日行情</div>
+      </div>
+    </header>
+
+    <!-- KPI strip -->
+    <div class="kpi-strip">
+      <div class="kpi-card accent">
+        <div class="kpi-label">今日总需求</div>
+        <div class="kpi-value">${(data.total_demand_lbs / 1000).toFixed(1)}<span style="font-size:18px">k</span></div>
+        <div class="kpi-unit">磅 (lbs)</div>
+      </div>
+      <div class="kpi-card gold">
+        <div class="kpi-label">市场最高价</div>
+        <div class="kpi-value">$${data.global_high_price.toFixed(2)}</div>
+        <div class="kpi-unit">每磅 (USD/lb)</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">活跃买家</div>
+        <div class="kpi-value">${(data.market_highlights || []).filter(h => h.status !== 'Closed' && h.status !== 'Filled').length}</div>
+        <div class="kpi-unit">今日招募中</div>
+      </div>
+    </div>
+
+    <!-- Market highlights -->
+    <div class="section-title"><span class="dot"></span>买家需求明细</div>
+    <div class="highlights-header">
+      <div>买家</div><div>规格要求</div><div style="text-align:right">开价</div><div style="text-align:right">状态</div>
+    </div>
+    <div class="highlights-grid">${rowsHTML}</div>
+
+    <!-- Bottom panel -->
+    <div class="bottom-panel">
+      <div class="panel-card">
+        <div class="section-title"><span class="dot" style="background:var(--gold);box-shadow:0 0 8px var(--gold)"></span>我的历史最佳钓点</div>
+        ${renderMap(spot)}
+      </div>
+      <div class="panel-card">
+        <div class="section-title"><span class="dot" style="background:var(--green);box-shadow:0 0 8px var(--green)"></span>快捷操作</div>
+        <div class="action-list">
+          <a class="action-btn" href="/docs" target="_blank">
+            <div class="action-btn-left"><span class="action-btn-icon">📋</span>查看 API 文档</div>
+            <span class="action-btn-arrow">›</span>
+          </a>
+          <button class="action-btn" onclick="loadBoard()">
+            <div class="action-btn-left"><span class="action-btn-icon">🔄</span>刷新看板数据</div>
+            <span class="action-btn-arrow">›</span>
+          </button>
+          <button class="action-btn" onclick="copyJson(${JSON.stringify(JSON.stringify(data))})">
+            <div class="action-btn-left"><span class="action-btn-icon">📦</span>复制 JSON 数据</div>
+            <span class="action-btn-arrow">›</span>
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function showError(msg) {
+  document.getElementById('app').innerHTML = `
+    <div class="state-overlay">
+      <div style="font-size:40px">⚠️</div>
+      <p style="color:var(--red)">${msg}</p>
+      <button class="action-btn" onclick="loadBoard()" style="margin-top:8px">重试</button>
+    </div>`;
+}
+
+function copyJson(jsonStr) {
+  navigator.clipboard.writeText(jsonStr).then(() => alert('JSON 已复制到剪贴板'));
+}
+
+async function loadBoard(dateStr) {
+  document.getElementById('app').innerHTML = `
+    <div class="state-overlay" id="loading-state">
+      <div class="spinner"></div><p>正在加载赏金看板…</p>
+    </div>`;
+  try {
+    const data = await fetchBountyBoard(dateStr);
+    renderBoard(data);
+  } catch (e) {
+    showError(`无法加载数据：${e.message}`);
+  }
+}
+
+loadBoard();
+</script>
+</body>
+</html>
