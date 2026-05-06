@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LobsterTrack – Heatmap</title>
+
+  <!-- Leaflet core -->
+  <link  rel="stylesheet"
+         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- leaflet-heat plugin -->
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    #map {
+      height: calc(100vh - 120px);
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .map-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .map-controls label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .map-controls select,
+    .map-controls input[type=range] {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.8rem;
+    }
+
+    .entry-count {
+      margin-left: auto;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .no-data-msg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.7);
+      color: #fff;
+      padding: 20px 32px;
+      border-radius: 12px;
+      font-size: 1rem;
+      text-align: center;
+      z-index: 1000;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- ─── Header ─────────────────────────────────────────────────────────── -->
+  <header class="top-bar">
+    <div class="top-bar__logo">🦞 LobsterTrack</div>
+    <nav class="top-bar__nav">
+      <a href="index.html">Capture</a>
+      <a href="heatmap.html" class="active">Heatmap</a>
+    </nav>
+  </header>
+
+  <!-- ─── Map controls ────────────────────────────────────────────────────── -->
+  <div class="map-controls">
+    <label>
+      Filter grade:
+      <select id="filter-grade">
+        <option value="all">All grades</option>
+        <option value="A">A — Premium</option>
+        <option value="B">B — Standard</option>
+        <option value="C">C — Small</option>
+      </select>
+    </label>
+
+    <label>
+      Time range:
+      <select id="filter-time">
+        <option value="today">Today</option>
+        <option value="7d">Last 7 days</option>
+        <option value="30d">Last 30 days</option>
+        <option value="all">All time</option>
+      </select>
+    </label>
+
+    <label>
+      Heat radius:
+      <input type="range" id="radius-slider" min="10" max="80" value="30" />
+    </label>
+
+    <span class="entry-count" id="entry-count">0 points</span>
+  </div>
+
+  <!-- ─── Leaflet map ──────────────────────────────────────────────────────── -->
+  <div style="position:relative;">
+    <div id="map"></div>
+    <div class="no-data-msg" id="no-data-msg" style="display:none;">
+      No GPS data yet.<br>
+      <small>Capture lobsters on the Capture page to populate the map.</small>
+    </div>
+  </div>
+
+  <script type="module">
+    import { getAllEntries } from './heatmap_db.js';
+
+    // ── Map init ──────────────────────────────────────────────────────────────
+    const map = L.map('map').setView([-34.4, 150.9], 8);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    let heatLayer = L.heatLayer([], { radius: 30, blur: 20, maxZoom: 17 }).addTo(map);
+
+    // ── Grade → heat intensity ────────────────────────────────────────────────
+    const gradeIntensity = { A: 1.0, B: 0.65, C: 0.35 };
+
+    // ── Filter helpers ────────────────────────────────────────────────────────
+    function sinceMs(range) {
+      const now = Date.now();
+      if (range === 'today') {
+        const d = new Date(); d.setHours(0,0,0,0);
+        return d.getTime();
+      }
+      if (range === '7d')  return now - 7  * 86_400_000;
+      if (range === '30d') return now - 30 * 86_400_000;
+      return 0;
+    }
+
+    // ── Rebuild heatmap from store ────────────────────────────────────────────
+    function rebuildHeatmap() {
+      const grade    = document.getElementById('filter-grade').value;
+      const timeRange = document.getElementById('filter-time').value;
+      const radius   = parseInt(document.getElementById('radius-slider').value, 10);
+      const since    = sinceMs(timeRange);
+
+      const entries = getAllEntries().filter((e) => {
+        if (e.coords.lat === null) return false;
+        if (e.timestamp < since)   return false;
+        if (grade !== 'all' && e.quality !== grade) return false;
+        return true;
+      });
+
+      document.getElementById('entry-count').textContent =
+        `${entries.length} point${entries.length !== 1 ? 's' : ''}`;
+
+      document.getElementById('no-data-msg').style.display =
+        entries.length === 0 ? 'block' : 'none';
+
+      const latlngs = entries.map((e) => [
+        e.coords.lat,
+        e.coords.lng,
+        gradeIntensity[e.quality] ?? 0.5,
+      ]);
+
+      heatLayer.setLatLngs(latlngs);
+      heatLayer.setOptions({ radius, blur: Math.round(radius * 0.7) });
+
+      // Auto-fit bounds when there is data
+      if (entries.length > 0) {
+        const bounds = L.latLngBounds(entries.map((e) => [e.coords.lat, e.coords.lng]));
+        map.fitBounds(bounds.pad(0.3));
+      }
+    }
+
+    // ── Controls ──────────────────────────────────────────────────────────────
+    ['filter-grade', 'filter-time', 'radius-slider'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', rebuildHeatmap);
+    });
+
+    // Live update when a new KEEP capture fires in the same browser session
+    window.addEventListener('heatmap:new-entry', rebuildHeatmap);
+
+    // ── Initial draw ──────────────────────────────────────────────────────────
+    rebuildHeatmap();
+  </script>
+</body>
+</html>

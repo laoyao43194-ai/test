@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LobsterTrack – Capture</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ─── Header ─────────────────────────────────────────────────────────── -->
+  <header class="top-bar">
+    <div class="top-bar__logo">🦞 LobsterTrack</div>
+    <nav class="top-bar__nav">
+      <a href="index.html" class="active">Capture</a>
+      <a href="heatmap.html">Heatmap</a>
+    </nav>
+  </header>
+
+  <!-- ─── Today's War Report ─────────────────────────────────────────────── -->
+  <section class="daily-report">
+    <div class="daily-report__card">
+      <span class="daily-report__label">今日战报 · Today's Haul</span>
+      <div class="daily-report__row">
+        <div class="daily-report__stat">
+          <span class="stat__value" data-daily-count>0</span>
+          <span class="stat__unit">lobsters</span>
+        </div>
+        <div class="daily-report__stat highlight">
+          <span class="stat__value" data-daily-total>$0.00</span>
+          <span class="stat__unit">earned today</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Lobster Entry Form ──────────────────────────────────────────────── -->
+  <main class="capture-form">
+    <h2 class="capture-form__title">New Catch</h2>
+
+    <div class="form-group">
+      <label for="grade">Grade</label>
+      <select id="grade">
+        <option value="A">A — Premium (≥ 130 mm)</option>
+        <option value="B" selected>B — Standard (110–129 mm)</option>
+        <option value="C">C — Small (&lt; 110 mm)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="mm_length">Length (mm)</label>
+      <input type="number" id="mm_length" min="60" max="300" value="115"
+             placeholder="e.g. 115" />
+    </div>
+
+    <div class="form-group">
+      <label for="price">Est. Price (AUD $)</label>
+      <input type="number" id="price" min="0" step="0.01" value="45.00"
+             placeholder="e.g. 45.00" />
+    </div>
+
+    <!-- GPS status indicator -->
+    <div class="gps-status" id="gps-status">
+      <span class="gps-status__dot" id="gps-dot"></span>
+      <span id="gps-label">GPS: ready</span>
+    </div>
+
+    <!-- Primary action -->
+    <button class="btn-keep" id="keep-btn">
+      ✅ KEEP
+    </button>
+
+    <!-- Feedback toast -->
+    <div class="toast" id="toast" aria-live="polite"></div>
+  </main>
+
+  <!-- ─── Recent Captures ─────────────────────────────────────────────────── -->
+  <section class="recent">
+    <h3 class="recent__title">Recent captures today</h3>
+    <ul class="recent__list" id="recent-list">
+      <li class="recent__empty">No captures yet.</li>
+    </ul>
+  </section>
+
+  <script type="module">
+    import { onKeepCapture, renderDailyTotal } from './app.js';
+    import { getTodayEntries }                  from './heatmap_db.js';
+
+    const keepBtn   = document.getElementById('keep-btn');
+    const gpsDot    = document.getElementById('gps-dot');
+    const gpsLabel  = document.getElementById('gps-label');
+    const toast     = document.getElementById('toast');
+    const recentList = document.getElementById('recent-list');
+
+    // ── Render recent list ──────────────────────────────────────────────────
+    function refreshRecentList() {
+      const entries = getTodayEntries().slice().reverse().slice(0, 10);
+
+      if (entries.length === 0) {
+        recentList.innerHTML = '<li class="recent__empty">No captures yet.</li>';
+        return;
+      }
+
+      recentList.innerHTML = entries.map((e) => {
+        const time = new Date(e.timestamp).toLocaleTimeString();
+        const coords = (e.coords.lat !== null)
+          ? `${e.coords.lat.toFixed(4)}, ${e.coords.lng.toFixed(4)}`
+          : 'GPS unavailable';
+        return `
+          <li class="recent__item">
+            <span class="badge grade-${e.quality}">${e.quality}</span>
+            <span>${e.size} mm</span>
+            <span class="coords">${coords}</span>
+            <span class="time">${time}</span>
+          </li>`;
+      }).join('');
+    }
+
+    // ── GPS indicator pulse ─────────────────────────────────────────────────
+    function setGpsState(state) {
+      gpsDot.className = `gps-status__dot gps-status__dot--${state}`;
+      const labels = {
+        ready:    'GPS: ready',
+        fetching: 'GPS: locating…',
+        ok:       'GPS: locked',
+        error:    'GPS: unavailable',
+      };
+      gpsLabel.textContent = labels[state] ?? 'GPS';
+    }
+
+    // ── Toast helper ────────────────────────────────────────────────────────
+    function showToast(msg, type = 'success') {
+      toast.textContent = msg;
+      toast.className   = `toast toast--${type} toast--visible`;
+      setTimeout(() => { toast.className = 'toast'; }, 3000);
+    }
+
+    // ── KEEP button handler ─────────────────────────────────────────────────
+    keepBtn.addEventListener('click', async () => {
+      const grade     = document.getElementById('grade').value;
+      const mm_length = parseFloat(document.getElementById('mm_length').value);
+      const price     = parseFloat(document.getElementById('price').value);
+
+      if (isNaN(mm_length) || isNaN(price)) {
+        showToast('Please fill in all fields.', 'error');
+        return;
+      }
+
+      keepBtn.disabled = true;
+      setGpsState('fetching');
+
+      try {
+        await onKeepCapture({ grade, mm_length, estimatedPrice: price });
+        setGpsState('ok');
+        showToast(`Logged! Grade ${grade}, ${mm_length} mm — $${price.toFixed(2)}`);
+        refreshRecentList();
+      } catch (err) {
+        setGpsState('error');
+        showToast('Capture failed: ' + err.message, 'error');
+      } finally {
+        keepBtn.disabled = false;
+        // Reset GPS dot after a few seconds
+        setTimeout(() => setGpsState('ready'), 4000);
+      }
+    });
+
+    // ── Live refresh when a new entry arrives from another tab ──────────────
+    window.addEventListener('heatmap:new-entry', () => {
+      renderDailyTotal();
+      refreshRecentList();
+    });
+
+    // ── Initial render ──────────────────────────────────────────────────────
+    refreshRecentList();
+    renderDailyTotal();
+  </script>
+</body>
+</html>
