@@ -1,0 +1,9 @@
+# Core computer-vision stack
+opencv-contrib-python>=4.8.0   # cv2, including ArUco and contrib modules
+numpy>=1.24.0
+
+# Optional: faster numerics (already a numpy dep on most platforms)
+scipy>=1.11.0                  # used for future signal-processing extensions
+
+# Testing
+pytest>=7.4.0
