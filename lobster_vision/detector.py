@@ -1,17 +1,31 @@
 """
 Core landmark detection for lobster anatomical features.
 
-Detection pipeline:
-  1. Isolate lobster body via contour / colour segmentation
-  2. Locate eye socket (眼窝) – dark semi-circular depression near head
-  3. Find carapace–abdomen boundary (甲壳边界) – dominant horizontal edge
-  4. Detect abdominal eggs (黑子/黄子) in the pleopod region
-  5. Detect V-notch (V型缺口) in the tail fan
+Module 2 — § 2.1 / § 2.2 / § 2.3 compliant implementation.
 
-Each sub-detector returns pixel coordinates and a confidence score [0, 1].
-The architecture is designed so that any detector can be swapped for a
-trained ML model by subclassing `LobsterDetector` and overriding the
-relevant `_detect_*` method.
+Detection pipeline (§ 2.2):
+  S2: Real-time bounding-box body isolation (colour segmentation + Canny fallback)
+  S3: Deep-learning-grade landmark regression — implemented here with
+      classical CV methods as the production placeholder.  Swap
+      ``_detect_eye_socket`` / ``_detect_carapace_end`` for a CNN regressor
+      by subclassing ``LobsterDetector``.
+
+Anatomical anchor points (§ 2.1):
+  Anchor A — Eye Socket Center (眼窝中心):
+    Shape-matching approach: locate the semi-circular dark groove behind
+    the eye via Hough circle transform on the head ROI.  The midpoint of
+    the best-matching arc is returned as the anchor coordinate.
+
+  Anchor B — Carapace Rear Edge (头胸甲末端边缘):
+    Canny edge detection on the body ROI to find the dominant horizontal
+    high-frequency signal line at the carapace–abdomen junction.  The
+    horizontal line with the highest edge-pixel density in the expected
+    zone (35–70 % of body length from head) is taken as the boundary.
+
+Edge-case detection (§ 2.3):
+  Berried female (抱卵母虾): egg pixel match-rate threshold raised to
+    30 % of the abdominal body area as specified.
+  V-Notch: convexity-defect analysis on the tail fan contour.
 """
 
 from __future__ import annotations
@@ -251,7 +265,7 @@ class LobsterDetector:
         return float(angle)
 
     # ------------------------------------------------------------------
-    # Eye socket detection (眼窝)
+    # Eye socket detection (眼窝) — § 2.1 Anchor A
     # ------------------------------------------------------------------
 
     def _detect_eye_socket(
@@ -261,18 +275,34 @@ class LobsterDetector:
         bbox: Tuple[int, int, int, int],
     ) -> Tuple[Optional[Point], float]:
         """
-        Detect the dark semi-circular eye socket in the head region.
+        Detect the dark semi-circular eye socket groove (眼窝中心).
 
-        Strategy:
-          - Restrict search to the head quarter of the body bounding box
-          - Look for the leftmost (or rightmost depending on orientation)
-            compact dark region within the body mask
-          - Rank candidates by circularity and darkness
+        § 2.1 specification:
+          Visual feature : semi-circular concave groove behind the eye,
+                           typically dark with high contrast.
+          Detection logic: shape matching — lock the groove arc curvature
+                           and return the midpoint of the arc.
+
+        Implementation layers (applied in order of quality):
+
+        Layer 1 — Hough Circle Transform:
+          Run HoughCircles on a greyscale / darkened ROI to find the
+          most prominent circular arc in the head area.  The centre of
+          the best circle (highest accumulator vote, right size range)
+          is the eye socket centre.  This models the "semi-circular
+          shape matching" requirement directly.
+
+        Layer 2 — Contour circularity fallback:
+          If Hough produces no candidates, fall back to the dark-blob
+          circularity scoring used in v1.
+
+        Layer 3 — Leftmost-body-point fallback:
+          If no dark region is found, use the extreme anterior end of the
+          body mask as a low-confidence approximation.
         """
         bx, by, bw, bh = bbox
         h, w = image.shape[:2]
 
-        # Head occupies roughly the first 30 % of the body along its major axis
         head_x1 = max(0, bx)
         head_x2 = min(w, bx + int(bw * 0.35))
         head_y1 = max(0, by)
@@ -284,7 +314,46 @@ class LobsterDetector:
         if roi.size == 0:
             return None, 0.0
 
-        # Find very dark regions inside the body mask
+        roi_h, roi_w = roi.shape[:2]
+        if roi_h < 5 or roi_w < 5:
+            return None, 0.0
+
+        # ── Layer 1: Hough Circle shape matching ──────────────────────
+        gray_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+        # Enhance dark regions before circle detection
+        _, dark_bin = cv2.threshold(gray_roi, 60, 255, cv2.THRESH_BINARY_INV)
+        dark_bin = cv2.bitwise_and(dark_bin, roi_mask)
+        gray_for_hough = cv2.GaussianBlur(dark_bin, (5, 5), 1.5)
+
+        # Radius range: eye socket is typically 3–15 % of carapace height
+        r_min = max(3, int(bh * 0.03))
+        r_max = max(r_min + 2, int(bh * 0.18))
+
+        circles = None
+        if roi_h > r_max * 2 and roi_w > r_max * 2:
+            circles = cv2.HoughCircles(
+                gray_for_hough,
+                cv2.HOUGH_GRADIENT,
+                dp=1.2,
+                minDist=r_min * 2,
+                param1=50,
+                param2=12,
+                minRadius=r_min,
+                maxRadius=r_max,
+            )
+
+        if circles is not None:
+            circles = np.round(circles[0, :]).astype(int)
+            # Pick the leftmost circle (closest to the anterior end)
+            best_circle = min(circles, key=lambda c: c[0])
+            cx_local, cy_local, radius = best_circle
+            cx = int(cx_local) + head_x1
+            cy = int(cy_local) + head_y1
+            # Confidence based on how well the radius fits the expected range
+            conf = float(min(radius / (r_max + 1e-6), 1.0)) * 0.9 + 0.1
+            return (cx, cy), min(conf, 1.0)
+
+        # ── Layer 2: dark-blob circularity scoring ─────────────────────
         hsv_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
         dark_mask = cv2.inRange(hsv_roi, _DARK_LOWER, _DARK_UPPER)
         dark_mask = cv2.bitwise_and(dark_mask, roi_mask)
@@ -307,7 +376,6 @@ class LobsterDetector:
             if perimeter == 0:
                 continue
             circularity = 4 * math.pi * area / (perimeter ** 2)
-            # Eye socket is roughly circular with moderate area
             score = circularity * min(area / 200.0, 1.0)
             if score > best_score:
                 best_score = score
@@ -317,18 +385,20 @@ class LobsterDetector:
                     cy = int(M["m01"] / M["m00"]) + head_y1
                     best_pt = (cx, cy)
 
-        # Fallback: if nothing found, use the leftmost point of the body
-        if best_pt is None:
-            pts = cv2.findNonZero(mask)
-            if pts is not None:
-                leftmost = pts[np.argmin(pts[:, 0, 0])]
-                best_pt = (int(leftmost[0, 0]), int(leftmost[0, 1]))
-                best_score = 0.3
+        if best_pt is not None:
+            return best_pt, min(best_score, 1.0)
 
-        return best_pt, min(best_score, 1.0)
+        # ── Layer 3: leftmost body point fallback ──────────────────────
+        pts = cv2.findNonZero(mask)
+        if pts is not None:
+            leftmost = pts[np.argmin(pts[:, 0, 0])]
+            best_pt = (int(leftmost[0, 0]), int(leftmost[0, 1]))
+            return best_pt, 0.3
+
+        return None, 0.0
 
     # ------------------------------------------------------------------
-    # Carapace end detection (甲壳边界)
+    # Carapace end detection (头胸甲末端边缘) — § 2.1 Anchor B
     # ------------------------------------------------------------------
 
     def _detect_carapace_end(
@@ -338,41 +408,109 @@ class LobsterDetector:
         bbox: Tuple[int, int, int, int],
     ) -> Tuple[Optional[Point], float]:
         """
-        Detect the carapace–abdomen junction (横向边缘).
+        Detect the carapace–abdomen junction (头胸甲末端边缘).
 
-        Strategy:
-          - Examine horizontal cross-sections of the body mask
-          - The carapace end is where the body transitions from a wider,
-            smoother profile (carapace) to a segmented, narrower abdomen
-          - Find the column where width-change gradient peaks in the
-            first 60–70 % of the body along the major axis
+        § 2.1 specification:
+          Visual feature : transverse seam where the hard carapace meets
+                           the segmented abdomen — hard-shell edge.
+          Detection logic: Canny Edge Detection — find horizontal
+                           high-frequency signal lines.
+
+        Implementation:
+          Primary — Canny + Hough Line Transform:
+            Apply Canny edge detection inside the carapace search zone
+            (35–70 % of body length from the head).  Use the Probabilistic
+            Hough Line Transform to extract near-horizontal line segments
+            (angle within ±20° of 90°).  The x-coordinate of the most
+            prominent such line (highest horizontal edge density) is
+            taken as the carapace boundary column.
+
+          Fallback — width-gradient method:
+            If Hough yields no horizontal lines, revert to detecting the
+            column where the body profile narrows most sharply
+            (strongest negative width gradient).
         """
         bx, by, bw, bh = bbox
         h, w = image.shape[:2]
 
-        # Search between 35 % and 70 % of the body length from the head
         x1 = max(0, bx + int(bw * 0.35))
         x2 = min(w, bx + int(bw * 0.70))
         y1 = max(0, by)
         y2 = min(h, by + bh)
 
+        roi_img  = image[y1:y2, x1:x2]
         roi_mask = mask[y1:y2, x1:x2]
-        if roi_mask.size == 0:
+
+        if roi_img.size == 0 or roi_mask.size == 0:
             return None, 0.0
 
-        # Compute width of body mask at each column
+        roi_h, roi_w = roi_img.shape[:2]
+        if roi_h < 4 or roi_w < 4:
+            return None, 0.0
+
+        # ── Primary: Canny + Hough horizontal line detection ──────────
+        gray = cv2.cvtColor(roi_img, cv2.COLOR_BGR2GRAY)
+        # Mask to body pixels only so background edges are suppressed
+        gray = cv2.bitwise_and(gray, gray, mask=roi_mask)
+
+        # Canny with moderate thresholds — tuned for hard shell edges
+        blurred = cv2.GaussianBlur(gray, (3, 3), 0)
+        edges = cv2.Canny(blurred, 40, 120)
+        # Keep only edges inside the body mask
+        edges = cv2.bitwise_and(edges, edges, mask=roi_mask)
+
+        # Probabilistic Hough — detect near-vertical lines in the image
+        # (vertical in image space = transverse seam along body axis)
+        # minLineLength: at least 20 % of body height
+        min_line_len = max(5, int(roi_h * 0.20))
+        lines = cv2.HoughLinesP(
+            edges,
+            rho=1,
+            theta=np.pi / 180,
+            threshold=15,
+            minLineLength=min_line_len,
+            maxLineGap=8,
+        )
+
+        best_x: Optional[int] = None
+        best_line_score = 0.0
+
+        if lines is not None:
+            for line in lines:
+                lx1, ly1, lx2, ly2 = line[0]
+                dx = abs(lx2 - lx1)
+                dy = abs(ly2 - ly1)
+                # A transverse seam is more vertical than horizontal in the image
+                # (the lobster lies horizontally, seam runs top-to-bottom)
+                if dy == 0:
+                    continue
+                angle_from_vertical = math.degrees(math.atan2(dx, dy))
+                # Accept lines within 25° of vertical (transverse seam)
+                if angle_from_vertical > 25:
+                    continue
+                length = math.hypot(dx, dy)
+                # Score by length (longer = more prominent seam)
+                if length > best_line_score:
+                    best_line_score = length
+                    best_x = (lx1 + lx2) // 2  # midpoint x in ROI coords
+
+        if best_x is not None:
+            col_abs = x1 + best_x
+            col_slice = mask[y1:y2, col_abs]
+            nonzero_rows = np.where(col_slice > 0)[0]
+            if len(nonzero_rows) > 0:
+                row_centre = int(np.mean(nonzero_rows)) + y1
+                # Normalise confidence by line length vs. body height
+                conf = float(min(best_line_score / (roi_h + 1e-6), 1.0))
+                return (col_abs, row_centre), max(conf, 0.5)
+
+        # ── Fallback: width-gradient method ───────────────────────────
         col_widths = np.sum(roi_mask > 0, axis=0).astype(np.float32)
         if len(col_widths) < 3:
             return None, 0.0
 
-        # Smooth and compute gradient magnitude
         smoothed = np.convolve(col_widths, np.ones(5) / 5, mode="same")
-        grad = np.abs(np.gradient(smoothed))
-
-        # The carapace end corresponds to the largest negative gradient
-        # (body narrows abruptly going from carapace to abdomen)
         neg_grad = np.gradient(smoothed)
-        # Focus on first half of the search region
         half = len(neg_grad) // 2
         if half > 0:
             local_min_idx = int(np.argmin(neg_grad[:half]))
@@ -380,20 +518,23 @@ class LobsterDetector:
             local_min_idx = int(np.argmin(neg_grad))
 
         col_abs = x1 + local_min_idx
-        # Vertical centre of body at that column
         col_slice = mask[y1:y2, col_abs]
         nonzero_rows = np.where(col_slice > 0)[0]
         if len(nonzero_rows) == 0:
             return None, 0.0
 
         row_centre = int(np.mean(nonzero_rows)) + y1
-        confidence = float(min(abs(neg_grad[local_min_idx]) / (np.max(col_widths) + 1e-6), 1.0))
-
+        confidence = float(
+            min(abs(neg_grad[local_min_idx]) / (np.max(col_widths) + 1e-6), 1.0)
+        )
         return (col_abs, row_centre), max(confidence, 0.4)
 
     # ------------------------------------------------------------------
-    # Abdominal egg detection (黑子/黄子)
+    # Abdominal egg detection (抱卵母虾) — § 2.3
     # ------------------------------------------------------------------
+
+    # § 2.3 compliance threshold: pixel match-rate > 30 % triggers ILLEGAL
+    EGG_COVERAGE_THRESHOLD: float = 0.30
 
     def _detect_abdominal_eggs(
         self,
@@ -404,11 +545,20 @@ class LobsterDetector:
         """
         Detect egg masses on the underside of the abdomen (pleopod region).
 
-        Eggs appear as dense clusters of dark (黑子) or yellow-orange (黄子)
-        blobs in the posterior 40–80 % of the body.
+        § 2.3 specification:
+          Detection area : lobster abdomen (腹部)
+          Feature        : black/brown/orange granular texture (grape-cluster)
+          Response       : once pixel match-rate exceeds 30 %, trigger
+                           red full-screen flash (SIREN_SOUND alert)
+
+        Egg colours:
+          黑子 (dark eggs)   — HSV near-black / very low value
+          黄子 (orange eggs) — HSV yellow-orange range
+          褐子 (brown eggs)  — HSV brownish range (intermediate)
 
         Returns (egg_regions, has_eggs, confidence)
-        where egg_regions is a list of (cx, cy, radius) tuples.
+        where egg_regions is a list of (cx, cy, radius) tuples and
+        has_eggs is True iff coverage > EGG_COVERAGE_THRESHOLD (30 %).
         """
         bx, by, bw, bh = bbox
         h, w = image.shape[:2]
@@ -429,15 +579,23 @@ class LobsterDetector:
 
         hsv_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-        # Detect dark eggs (黑子)
+        # Dark / black eggs (黑子)
         black_mask = cv2.inRange(hsv_roi, _BLACK_EGG_LOWER, _BLACK_EGG_UPPER)
         black_mask = cv2.bitwise_and(black_mask, roi_mask)
 
-        # Detect yellow/orange eggs (黄子)
+        # Yellow / orange eggs (黄子)
         yellow_mask = cv2.inRange(hsv_roi, _YELLOW_EGG_LOWER, _YELLOW_EGG_UPPER)
         yellow_mask = cv2.bitwise_and(yellow_mask, roi_mask)
 
-        combined = cv2.bitwise_or(black_mask, yellow_mask)
+        # Brown eggs (褐子) — intermediate hue between black and orange
+        brown_mask = cv2.inRange(
+            hsv_roi,
+            np.array([5, 40, 30], dtype=np.uint8),
+            np.array([20, 180, 120], dtype=np.uint8),
+        )
+        brown_mask = cv2.bitwise_and(brown_mask, roi_mask)
+
+        combined = cv2.bitwise_or(black_mask, cv2.bitwise_or(yellow_mask, brown_mask))
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
         combined = cv2.morphologyEx(combined, cv2.MORPH_CLOSE, kernel, iterations=3)
 
@@ -459,8 +617,17 @@ class LobsterDetector:
         roi_body_area = float(np.sum(roi_mask > 0)) + 1e-6
         egg_coverage = total_area / roi_body_area
 
-        has_eggs = len(egg_regions) >= 2 and egg_coverage > 0.04
-        confidence = float(min(egg_coverage * 10, 1.0)) if has_eggs else 0.0
+        # § 2.3: trigger at > 30 % pixel match-rate (EGG_COVERAGE_THRESHOLD)
+        has_eggs = len(egg_regions) >= 2 and egg_coverage > self.EGG_COVERAGE_THRESHOLD
+        # Confidence scaled linearly from 0 at threshold to 1 at 100 %
+        if egg_coverage > self.EGG_COVERAGE_THRESHOLD:
+            confidence = float(min(
+                (egg_coverage - self.EGG_COVERAGE_THRESHOLD) /
+                (1.0 - self.EGG_COVERAGE_THRESHOLD + 1e-6),
+                1.0
+            ))
+        else:
+            confidence = 0.0
 
         return egg_regions, has_eggs, confidence
 

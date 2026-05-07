@@ -43,6 +43,12 @@
           <span class="guide-label">Place lobster here · 将龙虾放入框内</span>
         </div>
       </div>
+      <!-- § 2.1 Gyroscope tilt warning -->
+      <div id="tiltWarning" hidden
+           style="position:absolute;top:8px;left:50%;transform:translateX(-50%);
+                  background:rgba(255,165,0,0.92);color:#000;font-weight:700;
+                  padding:6px 16px;border-radius:20px;font-size:0.85rem;
+                  z-index:20;white-space:nowrap;pointer-events:none"></div>
       <div class="camera-off-msg" id="cameraOffMsg">
         <span>📵</span>
         <p>Camera not started</p>
@@ -116,6 +122,13 @@
 
     <div class="result-message" id="resultMessage"></div>
     <div class="scale-warn" id="scaleWarn" hidden>⚠️ Uncalibrated scale — measurements are estimates · 未校准刻度，测量为估算值</div>
+
+    <!-- § 2.3 Save-to-record button (locked on illegal detection) -->
+    <div style="margin-top:12px;text-align:center">
+      <button class="btn-primary" id="btnKeepRecord" style="min-width:180px">
+        💾 Save to Record · 保存记录
+      </button>
+    </div>
   </section>
 
   <!-- ===================== LEGAL RANGE BAR ===================== -->

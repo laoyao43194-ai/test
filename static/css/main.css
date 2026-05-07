@@ -587,3 +587,45 @@ input[type=checkbox] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ===================== MODULE 2 ADDITIONS ===================== */
+
+/* § 2.3 locked pricing / keep button */
+.btn-locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #444 !important;
+  border-color: #666 !important;
+  color: #aaa !important;
+  position: relative;
+}
+.btn-locked::after {
+  content: "🔒";
+  position: absolute;
+  right: 10px;
+  font-size: 1rem;
+}
+
+/* § 2.1 tilt warning banner */
+#tiltWarning {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255,165,0,0.92);
+  color: #000;
+  font-weight: 700;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  z-index: 20;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Multi-frame badge */
+#multiFrameBadge {
+  font-size: 0.75rem;
+  color: #00e5ff;
+  margin-top: 4px;
+}
