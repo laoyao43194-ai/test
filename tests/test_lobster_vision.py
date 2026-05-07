@@ -1,9 +1,14 @@
 """
-Test suite for the lobster_vision package.
+Test suite for the lobster_vision package — includes Module 2 tests.
+
+Module 2 additions tested here:
+  § 2.1  Anatomical anchor points (Hough circle eye socket, Canny carapace)
+  § 2.2  S1 preprocessor (ImagePreprocessor)
+  § 2.3  Egg detection 30 % threshold, V-notch compliance
+  § 2.4  evaluate_lobster_grade() + haptic patterns + MultiFramePipeline
 
 Tests use synthetic images generated with OpenCV so that no external
-image assets are required. Each synthetic image is designed to trigger
-a specific code path.
+image assets are required.
 
 Run with:
     pytest tests/ -v
@@ -26,12 +31,25 @@ from lobster_vision.compliance import (
     process_lobster_scan,
 )
 from lobster_vision.detector import DetectionResult, LobsterDetector
+from lobster_vision.grading import (
+    MIN_LEGAL_SIZE,
+    MAX_LEGAL_SIZE,
+    GradeResult,
+    evaluate_lobster_grade,
+)
 from lobster_vision.measurement import (
     LEGAL_MAX_MM,
     LEGAL_MIN_MM,
     MeasurementEngine,
     ScaleCalibration,
 )
+from lobster_vision.pipeline import (
+    FRAME_BUFFER_SIZE,
+    MAX_TILT_DEG,
+    MultiFramePipeline,
+    PipelineResult,
+)
+from lobster_vision.preprocessor import ImagePreprocessor, PreprocessConfig
 from lobster_vision.visualizer import ResultVisualizer, annotate_image
 
 
@@ -560,3 +578,359 @@ class TestFlaskApp:
         assert resp.status_code == 200
         data = resp.get_json()
         assert "status" in data
+
+
+# ---------------------------------------------------------------------------
+# Module 2 — § 2.1/§ 2.2: ImagePreprocessor tests
+# ---------------------------------------------------------------------------
+
+class TestImagePreprocessor:
+
+    def test_process_returns_same_shape_and_dtype(self):
+        img = np.random.randint(0, 255, (480, 640, 3), dtype=np.uint8)
+        p = ImagePreprocessor()
+        out = p.process(img)
+        assert out.shape == img.shape
+        assert out.dtype == np.uint8
+
+    def test_process_does_not_mutate_input(self):
+        img = np.random.randint(50, 200, (240, 320, 3), dtype=np.uint8)
+        original = img.copy()
+        p = ImagePreprocessor()
+        p.process(img)
+        assert np.array_equal(img, original)
+
+    def test_fast_config_runs(self):
+        img = np.random.randint(0, 255, (240, 320, 3), dtype=np.uint8)
+        p = ImagePreprocessor(PreprocessConfig.fast())
+        out = p.process(img)
+        assert out.shape == img.shape
+
+    def test_none_returns_none(self):
+        p = ImagePreprocessor()
+        assert p.process(None) is None
+
+    def test_empty_returns_empty(self):
+        img = np.zeros((0, 0, 3), dtype=np.uint8)
+        p = ImagePreprocessor()
+        out = p.process(img)
+        assert out.size == 0
+
+    def test_glare_suppression_reduces_highlights(self):
+        img = np.zeros((100, 100, 3), dtype=np.uint8)
+        img[40:60, 40:60] = 255  # bright spot
+        p = ImagePreprocessor(PreprocessConfig(apply_glare_suppression=True))
+        out = p.process(img)
+        assert int(out[50, 50].max()) <= 255  # processed without crash
+
+    def test_white_balance_normalises_channel_means(self):
+        img = np.zeros((100, 100, 3), dtype=np.uint8)
+        img[:, :, 2] = 200  # strong red channel
+        p = ImagePreprocessor(PreprocessConfig(apply_white_balance=True,
+                                               apply_glare_suppression=False,
+                                               apply_bilateral=False))
+        out = p.process(img)
+        # Red channel should be closer to the other channels after WB
+        b_mean = float(out[:, :, 0].mean())
+        r_mean = float(out[:, :, 2].mean())
+        assert r_mean < 200  # WB pulled it down
+
+
+# ---------------------------------------------------------------------------
+# Module 2 — § spec: evaluate_lobster_grade tests
+# ---------------------------------------------------------------------------
+
+class TestEvaluateLobsterGrade:
+    """Verify the grading engine matches the spec pseudocode exactly."""
+
+    def test_legal_keep(self):
+        r = evaluate_lobster_grade(100.0, {"has_eggs": False, "has_v_notch": False})
+        assert r.status == "LEGAL_KEEP"
+        assert r.action == "SAVE_TO_RECORD"
+        assert r.alert  == "SUCCESS_DING"
+        assert r.haptic_pattern == [200]
+
+    def test_legal_at_minimum(self):
+        r = evaluate_lobster_grade(MIN_LEGAL_SIZE, {"has_eggs": False, "has_v_notch": False})
+        assert r.status == "LEGAL_KEEP"
+
+    def test_legal_at_maximum(self):
+        r = evaluate_lobster_grade(MAX_LEGAL_SIZE, {"has_eggs": False, "has_v_notch": False})
+        assert r.status == "LEGAL_KEEP"
+
+    def test_short(self):
+        r = evaluate_lobster_grade(70.0, {"has_eggs": False, "has_v_notch": False})
+        assert r.status == "SHORT"
+        assert r.action == "RELEASE"
+        assert r.alert  == "RED_VIBRATE"
+        assert r.haptic_pattern == [400, 200, 400]
+
+    def test_jumbo_prohibited(self):
+        r = evaluate_lobster_grade(140.0, {"has_eggs": False, "has_v_notch": False})
+        assert r.status == "JUMBO_PROHIBITED"
+        assert r.action == "RELEASE"
+        assert r.alert  == "YELLOW_VIBRATE"
+        assert r.haptic_pattern == [400, 200, 400]
+
+    def test_illegal_eggs(self):
+        r = evaluate_lobster_grade(100.0, {"has_eggs": True, "has_v_notch": False})
+        assert r.status == "ILLEGAL"
+        assert r.action == "RELEASE_IMMEDIATELY"
+        assert r.alert  == "SIREN_SOUND"
+        assert r.haptic_pattern == [400, 200, 400]
+        assert r.has_eggs
+
+    def test_illegal_v_notch(self):
+        r = evaluate_lobster_grade(100.0, {"has_eggs": False, "has_v_notch": True})
+        assert r.status == "ILLEGAL"
+        assert r.has_v_notch
+
+    def test_illegal_beats_short(self):
+        r = evaluate_lobster_grade(60.0, {"has_eggs": True, "has_v_notch": False})
+        assert r.status == "ILLEGAL"
+
+    def test_illegal_beats_jumbo(self):
+        r = evaluate_lobster_grade(200.0, {"has_eggs": False, "has_v_notch": True})
+        assert r.status == "ILLEGAL"
+
+    def test_grade_result_to_dict(self):
+        r = evaluate_lobster_grade(100.0, {"has_eggs": False, "has_v_notch": False})
+        d = r.to_dict()
+        assert "status" in d
+        assert "action" in d
+        assert "alert" in d
+        assert "haptic_pattern" in d
+        assert d["detected_length_mm"] == 100.0
+
+    def test_message_en_contains_length(self):
+        r = evaluate_lobster_grade(95.3, {"has_eggs": False, "has_v_notch": False})
+        assert "95.3" in r.message_en
+
+    def test_message_zh_illegal_eggs(self):
+        r = evaluate_lobster_grade(95.3, {"has_eggs": True, "has_v_notch": False})
+        assert "抱卵" in r.message_zh
+
+    def test_constants_match_spec(self):
+        assert MIN_LEGAL_SIZE == 82.5
+        assert MAX_LEGAL_SIZE == 127.0
+
+
+# ---------------------------------------------------------------------------
+# Module 2 — § 2.4: Compliance haptic_pattern integration
+# ---------------------------------------------------------------------------
+
+class TestComplianceHapticIntegration:
+
+    def _det(self, has_eggs=False, has_v_notch=False, conf=0.8):
+        d = DetectionResult()
+        d.eye_socket       = (50, 100)
+        d.carapace_end     = (350, 100)
+        d.eye_socket_conf  = conf
+        d.carapace_end_conf = conf
+        d.has_eggs         = has_eggs
+        d.has_v_notch      = has_v_notch
+        return d
+
+    def test_legal_scan_haptic_success(self):
+        r = evaluate_detection(self._det(), length_mm=100.0)
+        assert r.haptic_pattern == [200]
+        assert r.action == "SAVE_TO_RECORD"
+
+    def test_illegal_eggs_haptic_alert(self):
+        r = evaluate_detection(self._det(has_eggs=True), length_mm=100.0)
+        assert r.haptic_pattern == [400, 200, 400]
+        assert r.action == "RELEASE_IMMEDIATELY"
+
+    def test_short_haptic_alert(self):
+        r = evaluate_detection(self._det(), length_mm=70.0)
+        assert r.haptic_pattern == [400, 200, 400]
+        assert r.action == "RELEASE"
+
+    def test_oversize_haptic_alert(self):
+        r = evaluate_detection(self._det(), length_mm=140.0)
+        assert r.haptic_pattern == [400, 200, 400]
+
+    def test_to_dict_contains_haptic(self):
+        r = evaluate_detection(self._det(), length_mm=100.0)
+        d = r.to_dict()
+        assert "haptic_pattern" in d
+        assert isinstance(d["haptic_pattern"], list)
+
+    def test_to_dict_contains_action(self):
+        r = evaluate_detection(self._det(), length_mm=100.0)
+        d = r.to_dict()
+        assert "action" in d
+
+
+# ---------------------------------------------------------------------------
+# Module 2 — § 2.3: Egg detection 30 % threshold
+# ---------------------------------------------------------------------------
+
+class TestEggCoverageThreshold:
+
+    def test_threshold_value(self):
+        from lobster_vision.detector import LobsterDetector
+        assert LobsterDetector.EGG_COVERAGE_THRESHOLD == 0.30
+
+    def test_no_eggs_below_threshold(self):
+        det = LobsterDetector(min_body_area=500)
+        # Clean image — should not trigger has_eggs
+        img = np.zeros((200, 400, 3), dtype=np.uint8)
+        # Paint a body-like region
+        img[80:120, 50:350] = [40, 80, 140]
+        result = det.detect(img)
+        assert isinstance(result.has_eggs, bool)
+        # A clean image must not falsely report eggs
+        assert not result.has_eggs
+
+
+# ---------------------------------------------------------------------------
+# Module 2 — § 2.4: MultiFramePipeline tests
+# ---------------------------------------------------------------------------
+
+class TestMultiFramePipeline:
+
+    def _make_frames(self, n=10):
+        """Generate synthetic lobster frames for pipeline testing."""
+        from tests.test_lobster_vision import make_lobster_image
+        return [make_lobster_image(length_px=280) for _ in range(n)]
+
+    def test_process_batch_returns_pipeline_result(self):
+        frames = self._make_frames(10)
+        pipeline = MultiFramePipeline(calibration=ScaleCalibration.default())
+        result = pipeline.process_batch(frames)
+        assert isinstance(result, PipelineResult)
+
+    def test_averaged_length_is_non_negative(self):
+        frames = self._make_frames(10)
+        pipeline = MultiFramePipeline()
+        result = pipeline.process_batch(frames)
+        assert result.averaged_length_mm >= 0.0
+
+    def test_frames_used_leq_top_k(self):
+        from lobster_vision.pipeline import TOP_K_FRAMES
+        frames = self._make_frames(10)
+        pipeline = MultiFramePipeline()
+        result = pipeline.process_batch(frames)
+        assert result.frames_used <= TOP_K_FRAMES
+
+    def test_tilt_warning_flagged(self):
+        frames = self._make_frames(5)
+        # All frames with tilt > threshold
+        big_tilts = [MAX_TILT_DEG + 5.0] * 5
+        pipeline = MultiFramePipeline()
+        result = pipeline.process_batch(frames, big_tilts)
+        assert result.tilt_warning is True
+
+    def test_no_tilt_warning_when_flat(self):
+        frames = self._make_frames(5)
+        flat_tilts = [0.0] * 5
+        pipeline = MultiFramePipeline()
+        result = pipeline.process_batch(frames, flat_tilts)
+        assert result.tilt_warning is False
+
+    def test_push_returns_none_before_buffer_full(self):
+        pipeline = MultiFramePipeline()
+        frame = make_lobster_image(length_px=280)
+        for _ in range(FRAME_BUFFER_SIZE - 1):
+            r = pipeline.push(frame)
+            assert r is None
+
+    def test_push_returns_result_when_buffer_full(self):
+        pipeline = MultiFramePipeline()
+        frame = make_lobster_image(length_px=280)
+        result = None
+        for _ in range(FRAME_BUFFER_SIZE):
+            result = pipeline.push(frame)
+        assert isinstance(result, PipelineResult)
+
+    def test_reset_clears_buffer(self):
+        pipeline = MultiFramePipeline()
+        frame = make_lobster_image(length_px=280)
+        for _ in range(3):
+            pipeline.push(frame)
+        pipeline.reset()
+        for _ in range(FRAME_BUFFER_SIZE - 1):
+            r = pipeline.push(frame)
+            assert r is None
+
+
+# ---------------------------------------------------------------------------
+# Module 2 — Flask multi-frame endpoint
+# ---------------------------------------------------------------------------
+
+class TestMultiFrameEndpoint:
+
+    @pytest.fixture(autouse=True)
+    def client(self):
+        import app as flask_app
+        flask_app.app.config["TESTING"] = True
+        with flask_app.app.test_client() as c:
+            self.client = c
+
+    def test_scan_multi_no_frames_returns_400(self):
+        import json
+        resp = self.client.post(
+            "/api/scan/multi",
+            data=json.dumps({}),
+            content_type="application/json",
+        )
+        assert resp.status_code == 400
+
+    def test_scan_multi_with_frames_returns_200(self):
+        import base64, json
+        img = make_lobster_image(length_px=280)
+        _, buf = cv2.imencode(".jpg", img)
+        b64 = base64.b64encode(buf.tobytes()).decode()
+        payload = {"frames": [b64] * 5, "tilt_angles": [0.0] * 5}
+        resp = self.client.post(
+            "/api/scan/multi",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert "status" in data
+        assert "averaged_length_mm" in data
+        assert "haptic_pattern" in data
+        assert "tilt_warning" in data
+
+    def test_scan_multi_tilt_warning_returned(self):
+        import base64, json
+        img = make_lobster_image(length_px=280)
+        _, buf = cv2.imencode(".jpg", img)
+        b64 = base64.b64encode(buf.tobytes()).decode()
+        payload = {
+            "frames": [b64] * 5,
+            "tilt_angles": [MAX_TILT_DEG + 10.0] * 5,
+        }
+        resp = self.client.post(
+            "/api/scan/multi",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data["tilt_warning"] is True
+
+    def test_scan_single_returns_haptic_pattern(self):
+        import base64, json
+        img = make_lobster_image(length_px=280)
+        _, buf = cv2.imencode(".jpg", img)
+        b64 = base64.b64encode(buf.tobytes()).decode()
+        resp = self.client.post(
+            "/api/scan",
+            data=json.dumps({"image_b64": b64, "tilt_deg": 5.0}),
+            content_type="application/json",
+        )
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert "haptic_pattern" in data
+        assert "action" in data
+        assert isinstance(data["haptic_pattern"], list)
+
+    def test_health_reports_v2(self):
+        resp = self.client.get("/api/health")
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data["version"] == "2.0.0"

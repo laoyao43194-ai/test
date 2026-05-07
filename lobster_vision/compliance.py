@@ -1,30 +1,42 @@
 """
 Compliance decision engine.
 
+Module 2 — integrates the grading engine (§ 2.4 alert / haptic spec).
+
 Implements the full regulatory logic for lobster catch compliance:
 
   Priority order (highest to lowest):
-    1. Egg-bearing female (抱卵) → illegal, must release immediately
-    2. V-notched tail (V型缺口)  → illegal, must release (protected broodstock)
-    3. Carapace length < 82.5 mm → undersized, must release
-    4. Carapace length > 127.0 mm → oversized (max-size rule, some jurisdictions)
-    5. 82.5 ≤ length ≤ 127.0 mm → legal keeper (Grade A)
+    1. Egg-bearing female (抱卵) → ILLEGAL, release immediately
+       Response: SIREN_SOUND + RED full-screen flash + long×2 vibration
+    2. V-notched tail (V型缺口)  → ILLEGAL, release (protected broodstock)
+       Response: SIREN_SOUND + RED full-screen flash + long×2 vibration
+    3. Carapace length < 82.5 mm → SHORT, must release
+       Response: RED_VIBRATE + long×2 vibration
+    4. Carapace length > 127.0 mm → JUMBO_PROHIBITED, must release
+       Response: YELLOW_VIBRATE + long×2 vibration
+    5. 82.5 ≤ length ≤ 127.0 mm → LEGAL_KEEP, Grade A
+       Response: SUCCESS_DING + short×1 vibration
+
+Haptic feedback patterns (§ 2.4):
+  SUCCESS : [200]           (1 short pulse, 200 ms)
+  ALERT   : [400, 200, 400] (2 long pulses with 200 ms gap)
 
 Reference regulations:
-  - Maine DMR: minimum 3¼ in (82.55 mm), maximum 5 in (127.0 mm)
+  - DFO Halifax common standard: 82.5 mm minimum, 127.0 mm maximum
   - Federal V-notch protection: any female with a V-notch must be returned
   - Egg-bearing females: immediate release required in all US/CA jurisdictions
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
 from .detector import DetectionResult
+from .grading import GradeResult, evaluate_lobster_grade
 from .measurement import LEGAL_MAX_MM, LEGAL_MIN_MM, MeasurementEngine, ScaleCalibration
 
 
@@ -102,6 +114,13 @@ class ComplianceResult:
     # Whether the measurement scale was calibrated (vs. estimated)
     scale_calibrated: bool = False
 
+    # § 2.4 haptic feedback pattern for the Web Vibration API
+    # [200] = 1 short pulse (success); [400, 200, 400] = 2 long pulses (alert)
+    haptic_pattern: List[int] = field(default_factory=lambda: [200])
+
+    # Action code (from grading engine): RELEASE_IMMEDIATELY | RELEASE | SAVE_TO_RECORD
+    action: str = "SAVE_TO_RECORD"
+
     def __post_init__(self) -> None:
         self.border_colour_hex = _BORDER_COLOUR_HEX[self.status]
         self.border_colour_bgr = _BORDER_COLOUR_BGR[self.status]
@@ -115,6 +134,7 @@ class ComplianceResult:
         return {
             "status": self.status.value,
             "sound_cue": self.sound_cue,
+            "action": self.action,
             "length_mm": round(self.length_mm, 1),
             "has_eggs": self.has_eggs,
             "has_v_notch": self.has_v_notch,
@@ -123,6 +143,7 @@ class ComplianceResult:
             "border_colour_hex": self.border_colour_hex,
             "message_en": self.message_en,
             "message_zh": self.message_zh,
+            "haptic_pattern": self.haptic_pattern,
         }
 
 
@@ -249,9 +270,15 @@ def process_lobster_scan(
         status = ComplianceStatus.KEEP_GRADE_A
     # -------------------------------------------------------------------
 
+    # Derive haptic pattern and action via the grading engine (§ 2.4)
+    grade: GradeResult = evaluate_lobster_grade(
+        length_mm, {"has_eggs": has_eggs, "has_v_notch": has_v_notch}
+    )
+
     return ComplianceResult(
         status=status,
         sound_cue=_SOUND_CUE[status],
+        action=grade.action,
         length_mm=length_mm,
         has_eggs=has_eggs,
         has_v_notch=has_v_notch,
@@ -261,6 +288,7 @@ def process_lobster_scan(
         v_notch_conf=detection.v_notch_confidence,
         overall_confidence=overall_conf,
         scale_calibrated=(calibration is not None and calibration.calibrated),
+        haptic_pattern=grade.haptic_pattern,
     )
 
 
@@ -293,9 +321,14 @@ def evaluate_detection(
     else:
         status = ComplianceStatus.KEEP_GRADE_A
 
+    grade: GradeResult = evaluate_lobster_grade(
+        length_mm, {"has_eggs": has_eggs, "has_v_notch": has_v_notch}
+    )
+
     return ComplianceResult(
         status=status,
         sound_cue=_SOUND_CUE[status],
+        action=grade.action,
         length_mm=length_mm,
         has_eggs=has_eggs,
         has_v_notch=has_v_notch,
@@ -304,4 +337,5 @@ def evaluate_detection(
         egg_conf=detection.egg_confidence,
         v_notch_conf=detection.v_notch_confidence,
         overall_confidence=landmark_conf,
+        haptic_pattern=grade.haptic_pattern,
     )
