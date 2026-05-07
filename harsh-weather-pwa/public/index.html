@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#040d1a" />
+  <title>渔获记录 | Catch Recorder – Module 3</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+
+  <style>
+    /* ─── Reset & Tokens ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #040d1a;
+      --surface:     #0a1628;
+      --surface2:    #112040;
+      --border:      #1e3a5f;
+      --text:        #e0eeff;
+      --text-dim:    #6a9fd8;
+      --accent:      #0ea5e9;
+      --keep:        #22c55e;
+      --keep-dark:   #14532d;
+      --release:     #3b82f6;
+      --release-dark:#1e3a8a;
+      --illegal:     #ef4444;
+      --illegal-dark:#7f1d1d;
+      --warn:        #f59e0b;
+      --radius:      16px;
+      --safe-top:    env(safe-area-inset-top,   16px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+      --safe-left:   env(safe-area-inset-left,  16px);
+      --safe-right:  env(safe-area-inset-right, 16px);
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    /* ─── Camera Layer ───────────────────────────────────────────────── */
+    #camera-video {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      background: #000;
+    }
+
+    /* ─── HUD overlay ────────────────────────────────────────────────── */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding:
+        calc(var(--safe-top) + 8px)
+        calc(var(--safe-right) + 12px)
+        calc(var(--safe-bottom) + 8px)
+        calc(var(--safe-left) + 12px);
+    }
+
+    /* Top status bar */
+    #status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .connectivity-badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      pointer-events: all;
+    }
+    .connectivity-badge.online  { background: #16a34a22; color: var(--keep); border: 1px solid #16a34a55; }
+    .connectivity-badge.offline { background: #ef444422; color: var(--illegal); border: 1px solid #ef444455; }
+
+    .torch-indicator {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #ffffff11;
+      border: 1px solid #ffffff22;
+    }
+    .torch-indicator.active {
+      background: #fbbf2422;
+      color: var(--warn);
+      border-color: #fbbf2455;
+    }
+
+    #voice-indicator {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #0ea5e922;
+      color: var(--accent);
+      border: 1px solid #0ea5e955;
+      animation: voicePulse 2.5s ease-in-out infinite;
+    }
+    @keyframes voicePulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.5; }
+    }
+
+    /* IMU meter */
+    #imu-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-left: auto;
+    }
+    #imu-indicator.shaking { color: var(--warn); }
+    #imu-track {
+      width: 72px; height: 6px;
+      background: #ffffff18;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .imu-fill       { height: 100%; border-radius: 3px; transition: width .15s; }
+    .imu-fill.low   { background: var(--keep); }
+    .imu-fill.med   { background: var(--warn); }
+    .imu-fill.high  { background: var(--illegal); }
+
+    /* Viewfinder brackets */
+    #viewfinder {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #viewfinder::before, #viewfinder::after,
+    #vf-bl, #vf-br {
+      content: '';
+      position: absolute;
+      width: 36px; height: 36px;
+      border-color: rgba(14,165,233,.8);
+      border-style: solid;
+    }
+    #viewfinder::before  { top:    8%; left:  12%; border-width: 3px 0 0 3px; }
+    #viewfinder::after   { top:    8%; right: 12%; border-width: 3px 3px 0 0; }
+    #vf-bl               { bottom: 26%; left:  12%; border-width: 0 0 3px 3px; }
+    #vf-br               { bottom: 26%; right: 12%; border-width: 0 3px 3px 0; }
+
+    /* Scan line animation */
+    #scan-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #scan-overlay::after {
+      content: '';
+      position: absolute;
+      left: 12%; right: 12%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0;
+      top: 8%;
+    }
+    #scan-overlay.scanning::after {
+      animation: scanLine 1.2s ease-in-out;
+      opacity: 1;
+    }
+    @keyframes scanLine {
+      0%   { top: 8%;  opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { top: 74%; opacity: 0; }
+    }
+
+    /* ─── Capture button ──────────────────────────────────────────────── */
+    #capture-wrap {
+      display: flex;
+      justify-content: center;
+      pointer-events: all;
+      padding-bottom: 8px;
+    }
+    #capture-btn {
+      width: 88px; height: 88px;
+      border-radius: 50%;
+      border: 4px solid var(--accent);
+      background: radial-gradient(circle, #0ea5e944 0%, #0ea5e911 70%);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 11px;
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 24px #0ea5e955;
+      transition: transform .1s, box-shadow .1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #capture-btn:active {
+      transform: scale(0.93);
+      box-shadow: 0 0 40px #0ea5e9aa;
+    }
+    #capture-btn svg { width: 28px; height: 28px; fill: var(--accent); }
+
+    /* ─── Stats bar ───────────────────────────────────────────────────── */
+    #stats-bar {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-dim);
+      pointer-events: all;
+    }
+    #stats-bar b.pending { color: var(--warn);    }
+    #stats-bar b.synced  { color: var(--keep);    }
+    #stats-bar b.error   { color: var(--illegal); }
+
+    /* ─── Action buttons row ──────────────────────────────────────────── */
+    #action-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      pointer-events: all;
+      margin-top: 8px;
+    }
+    .action-btn {
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-dim);
+      font-size: 12px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .action-btn:active { opacity: .7; }
+    #sync-btn { border-color: #0ea5e955; color: var(--accent); }
+
+    /* Vessel ID field */
+    #vessel-id {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 12px;
+      padding: 8px 12px;
+      width: 110px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ─── Decision Screen (Full-screen 3-zone) ────────────────────────── */
+    #decision-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      background: var(--bg);
+    }
+    #decision-screen.visible {
+      display: flex;
+    }
+
+    /* Capture thumb + meta */
+    #decision-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: calc(var(--safe-top) + 12px) 16px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #capture-thumb {
+      width: 72px; height: 72px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #000;
+    }
+    #capture-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #capture-meta span {
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    /* Voice hint */
+    #decision-voice-hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-dim);
+      padding: 8px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #decision-voice-hint b { color: var(--accent); }
+
+    /* 3 giant decision zones */
+    #decision-zones {
+      display: flex;
+      flex: 1;
+      gap: 0;
+    }
+
+    .decision-zone {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      cursor: pointer;
+      border: none;
+      outline: none;
+      font-family: inherit;
+      transition: filter .15s;
+      -webkit-tap-highlight-color: transparent;
+      position: relative;
+      overflow: hidden;
+    }
+    .decision-zone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, #fff2 0%, transparent 70%);
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .decision-zone:active::before { opacity: 1; }
+
+    #btn-keep    { background: var(--keep-dark);    border-right: 2px solid #000; }
+    #btn-release { background: var(--release-dark);  border-right: 2px solid #000; }
+    #btn-illegal { background: var(--illegal-dark); }
+
+    .zone-icon {
+      font-size: 56px;
+      line-height: 1;
+      filter: drop-shadow(0 0 8px currentColor);
+    }
+    .zone-label-cn { font-size: 28px; font-weight: 900; letter-spacing: 2px; }
+    .zone-label-en { font-size: 14px; font-weight: 600; letter-spacing: 1px; opacity: .7; }
+    .zone-shortcut { font-size: 11px; opacity: .5; margin-top: 4px; }
+
+    #btn-keep    .zone-label-cn { color: var(--keep);    }
+    #btn-release .zone-label-cn { color: var(--release); }
+    #btn-illegal .zone-label-cn { color: var(--illegal); }
+
+    /* Cancel button */
+    #btn-cancel-decision {
+      padding: calc(var(--safe-bottom) + 12px) 24px 16px;
+      background: var(--surface);
+      border: none;
+      border-top: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 14px;
+      cursor: pointer;
+      text-align: center;
+      width: 100%;
+      font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #btn-cancel-decision:active { background: var(--surface2); }
+
+    /* ─── Records panel ───────────────────────────────────────────────── */
+    #records-panel {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      max-height: 60vh;
+      background: var(--surface);
+      border-top: 2px solid var(--border);
+      border-radius: var(--radius) var(--radius) 0 0;
+      z-index: 200;
+      overflow-y: auto;
+      padding: 16px;
+      display: none;
+      padding-bottom: calc(var(--safe-bottom) + 16px);
+    }
+    #records-panel.visible { display: block; }
+    .record-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .record-row.keep    { border-left: 3px solid var(--keep);    padding-left: 8px; }
+    .record-row.release { border-left: 3px solid var(--release); padding-left: 8px; }
+    .record-row.illegal { border-left: 3px solid var(--illegal); padding-left: 8px; }
+    .record-icon    { font-size: 18px; }
+    .record-result  { font-weight: 700; min-width: 60px; }
+    .record-mode    { color: var(--text-dim); }
+    .record-gps     { color: var(--text-dim); font-size: 11px; flex: 1; }
+    .record-ts      { color: var(--text-dim); font-size: 10px; }
+    .record-sync    { font-size: 16px; }
+    .empty          { text-align: center; color: var(--text-dim); padding: 32px 0; }
+
+    /* ─── Toast ───────────────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 64px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      max-width: 90vw;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s, transform .25s;
+      text-align: center;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.success { background: #14532d; border-color: #22c55e55; color: #bbf7d0; }
+    .toast.warn    { background: #78350f; border-color: #f59e0b55; color: #fde68a; }
+    .toast.error   { background: #7f1d1d; border-color: #ef444455; color: #fecaca; }
+    .toast.info    { background: #0c1e3d; border-color: #0ea5e955; color: #bae6fd; }
+
+    /* ─── Offline banner ──────────────────────────────────────────────── */
+    body.offline::after {
+      content: '📡 离线模式 – 数据安全存储中 | Offline – data stored locally';
+      position: fixed;
+      bottom: calc(var(--safe-bottom) + 100px);
+      left: 0; right: 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--warn);
+      z-index: 50;
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Live camera feed -->
+  <video id="camera-video" autoplay muted playsinline></video>
+
+  <!-- HUD overlay -->
+  <div id="hud">
+    <!-- Status row -->
+    <div id="status-row">
+      <span id="connectivity-badge" class="connectivity-badge offline">● 离线 Offline</span>
+      <span id="torch-indicator" class="torch-indicator">💡 光线 Light</span>
+      <span id="voice-indicator">🎙 语音 Voice</span>
+      <!-- IMU meter -->
+      <div id="imu-indicator">
+        <span>🌊</span>
+        <div id="imu-track"><div class="imu-fill low" id="imu-bar" style="width:5%"></div></div>
+        <span id="imu-label">稳 Stable</span>
+      </div>
+    </div>
+
+    <!-- Viewfinder with scan overlay -->
+    <div id="viewfinder">
+      <div id="scan-overlay"></div>
+      <div id="vf-bl"></div>
+      <div id="vf-br"></div>
+    </div>
+
+    <!-- Stats -->
+    <div id="stats-bar">
+      <span>总计 Total: <b>0</b></span>
+      <span>待传 Pending: <b class="pending">0</b></span>
+      <span>已传 Synced: <b class="synced">0</b></span>
+    </div>
+
+    <!-- Action row -->
+    <div id="action-row">
+      <input id="vessel-id" type="text" placeholder="船号 Vessel ID" autocomplete="off" />
+      <button id="sync-btn" class="action-btn">☁ 同步 Sync</button>
+      <button id="view-records-btn" class="action-btn">📋 记录 Records</button>
+    </div>
+
+    <!-- Capture button -->
+    <div id="capture-wrap">
+      <button id="capture-btn" aria-label="拍摄 Capture">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm7-10h-1.4l-1-2.4a1 1 0 0 0-.9-.6H8.3a1 1 0 0 0-.9.6L6.4 4H5A3 3 0 0 0 2 7v10a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3zm1 13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h2a1 1 0 0 0 .9-.6L9 3h6l1.1 2.4a1 1 0 0 0 .9.6H19a1 1 0 0 1 1 1v10z"/>
+        </svg>
+        <span>收网 CATCH</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Decision Screen (3-zone wet-hands layout) ──────────────────── -->
+  <div id="decision-screen">
+    <!-- Header: captured thumbnail + meta -->
+    <div id="decision-header">
+      <img id="capture-thumb" src="" alt="Captured" />
+      <div id="capture-meta">
+        <span>📸 单帧</span>
+        <span>IMU: –</span>
+        <span>Lux: –</span>
+      </div>
+    </div>
+
+    <!-- Voice hint banner -->
+    <div id="decision-voice-hint">
+      🎙 说 <b>"收 Keep"</b> 收款 &nbsp;|&nbsp; <b>"放 Release"</b> 放走
+      &nbsp;|&nbsp; 🔊 音量键 ↑ 收款 &nbsp;/&nbsp; ↓ 放走
+    </div>
+
+    <!-- Giant 3-zone tappable areas -->
+    <div id="decision-zones">
+      <button class="decision-zone" id="btn-keep" aria-label="KEEP – 收款">
+        <span class="zone-icon">✅</span>
+        <span class="zone-label-cn">收款</span>
+        <span class="zone-label-en">KEEP</span>
+        <span class="zone-shortcut">音量↑ / 说"收"</span>
+      </button>
+
+      <button class="decision-zone" id="btn-release" aria-label="RELEASE – 放走">
+        <span class="zone-icon">🔵</span>
+        <span class="zone-label-cn">放走</span>
+        <span class="zone-label-en">RELEASE</span>
+        <span class="zone-shortcut">音量↓ / 说"放"</span>
+      </button>
+
+      <button class="decision-zone" id="btn-illegal" aria-label="ILLEGAL – 违规">
+        <span class="zone-icon">🚨</span>
+        <span class="zone-label-cn">违规</span>
+        <span class="zone-label-en">ILLEGAL</span>
+        <span class="zone-shortcut">说"违规"</span>
+      </button>
+    </div>
+
+    <!-- Cancel -->
+    <button id="btn-cancel-decision">✕ 取消 Cancel</button>
+  </div>
+
+  <!-- ─── Records panel ──────────────────────────────────────────────── -->
+  <div id="records-panel"></div>
+
+  <!-- ─── Toast ─────────────────────────────────────────────────────── -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Update IMU label based on score -->
+  <script type="module" src="/app.js"></script>
+  <script>
+    // Augment IMU display label
+    const _origUpdateImu = window.__imuLabelHook;
+    const _imuLabel = document.getElementById('imu-label');
+    // Patched by app.js's updateImuDisplay which reads the bar width
+    const _imuObserver = new MutationObserver(() => {
+      const bar = document.getElementById('imu-bar');
+      if (!bar || !_imuLabel) return;
+      const pct = parseFloat(bar.style.width) || 0;
+      _imuLabel.textContent = pct > 18 ? '🌊 防抖融合 Fusion' : '稳 Stable';
+    });
+    const bar = document.getElementById('imu-bar');
+    if (bar) _imuObserver.observe(bar, { attributes: true, attributeFilter: ['style'] });
+
+    // Close records panel on outside tap
+    document.addEventListener('click', (e) => {
+      const panel = document.getElementById('records-panel');
+      const btn   = document.getElementById('view-records-btn');
+      if (panel?.classList.contains('visible') &&
+          !panel.contains(e.target) && e.target !== btn) {
+        panel.classList.remove('visible');
+      }
+    });
+  </script>
+</body>
+</html>
