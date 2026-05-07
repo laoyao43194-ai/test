@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🦞 龙虾捕捞系统 // LOBSTER CATCH SYSTEM</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --cyan:   #00f5ff;
+      --green:  #39ff14;
+      --red:    #ff2d55;
+      --orange: #ff9500;
+      --blue:   #007aff;
+      --dim:    rgba(0,245,255,0.12);
+      --border: rgba(0,245,255,0.22);
+      --glow:   0 0 8px #00f5ff, 0 0 20px #00f5ff55;
+      --glow-r: 0 0 8px #ff2d55, 0 0 20px #ff2d5555;
+      --glow-g: 0 0 8px #39ff14, 0 0 20px #39ff1455;
+      --glow-o: 0 0 8px #ff9500, 0 0 20px #ff950055;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: #000;
+      font-family: 'Courier New', Courier, monospace;
+      color: var(--cyan);
+      overflow: hidden;
+    }
+
+    #bg { position: fixed; inset: 0; z-index: 0; }
+
+    #scanlines {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,.14) 2px, rgba(0,0,0,.14) 4px
+      );
+    }
+
+    #app {
+      position: relative; z-index: 2;
+      display: flex; flex-direction: column;
+      height: 100vh; overflow: hidden;
+    }
+
+    /* ── Navigation ── */
+    #nav {
+      display: flex; align-items: center;
+      background: rgba(0,0,0,0.88);
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px; flex-shrink: 0; gap: 4px;
+    }
+
+    .logo {
+      font-size: 1rem; font-weight: bold;
+      color: var(--orange); text-shadow: var(--glow-o);
+      margin-right: 16px; white-space: nowrap;
+      padding: 12px 0;
+    }
+
+    .nav-btn {
+      background: none; border: 1px solid transparent;
+      color: rgba(0,245,255,0.45);
+      font-family: inherit; font-size: 0.78rem;
+      padding: 10px 13px; cursor: pointer;
+      transition: all 0.2s; white-space: nowrap;
+      letter-spacing: 0.05em;
+    }
+    .nav-btn:hover { color: var(--cyan); border-color: var(--border); }
+    .nav-btn.active {
+      color: var(--cyan); border-color: var(--cyan);
+      background: var(--dim); text-shadow: var(--glow);
+    }
+
+    /* ── Views ── */
+    .view {
+      flex: 1; overflow-y: auto; overflow-x: hidden;
+      display: none; padding: 16px; gap: 14px;
+      flex-direction: column;
+    }
+    .view.active { display: flex; }
+
+    .sec-title {
+      font-size: 0.68rem; letter-spacing: 0.15em;
+      color: rgba(0,245,255,0.45); text-transform: uppercase;
+    }
+
+    .card {
+      background: rgba(0,8,18,0.7);
+      border: 1px solid var(--border);
+      border-radius: 4px; padding: 14px;
+    }
+
+    /* ── Ticker ── */
+    #ticker-wrap {
+      overflow: hidden; white-space: nowrap;
+      font-size: 0.7rem; color: rgba(0,245,255,0.4);
+      letter-spacing: 0.04em;
+    }
+    #ticker-inner { display: inline-block; }
+
+    /* ── Summary bar ── */
+    .summary-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+    .sum-item {
+      flex: 1; min-width: 110px;
+      background: rgba(0,8,18,0.7);
+      border: 1px solid var(--border); border-radius: 4px;
+      padding: 10px 12px; text-align: center;
+    }
+    .sum-label { font-size: 0.62rem; color: rgba(0,245,255,0.45); }
+    .sum-val {
+      font-size: 1.15rem; color: var(--orange);
+      text-shadow: var(--glow-o); margin-top: 3px;
+    }
+
+    /* ── Buyer cards ── */
+    #buyers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .buyer-card {
+      background: rgba(0,8,18,0.75);
+      border: 1px solid rgba(0,245,255,0.18);
+      border-radius: 4px; padding: 12px;
+      position: relative; transition: border-color 0.3s;
+    }
+    .buyer-card.top { border-color: var(--orange); box-shadow: var(--glow-o); }
+    .buyer-name { font-size: 0.75rem; font-weight: bold; color: #fff; margin-bottom: 6px; word-break: break-all; }
+    .buyer-id { font-size: 0.58rem; color: rgba(0,245,255,0.28); margin-bottom: 8px; }
+    .price-row { display: flex; justify-content: space-between; margin-top: 5px; font-size: 0.72rem; }
+    .price-label { color: rgba(0,245,255,0.45); }
+    .price-a { color: var(--orange); }
+    .price-b { color: #4da8ff; }
+    .badge {
+      position: absolute; top: 7px; right: 7px;
+      font-size: 0.58rem; padding: 2px 5px; border-radius: 2px;
+      background: var(--orange); color: #000; font-weight: bold;
+    }
+
+    @keyframes flash-up   { 0%{color:#39ff14} 100%{color:inherit} }
+    @keyframes flash-down { 0%{color:#ff2d55} 100%{color:inherit} }
+    .up   { animation: flash-up   1s ease; }
+    .down { animation: flash-down 1s ease; }
+
+    /* ── Scan view ── */
+    #scan-zone {
+      border: 2px solid var(--cyan); border-radius: 4px;
+      background: rgba(0,18,28,0.55);
+      min-height: 160px; position: relative; overflow: hidden;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px;
+      padding: 20px;
+    }
+    #scan-zone::after {
+      content: '';
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent 0%, var(--cyan) 50%, transparent 100%);
+      animation: scan-sweep 2.4s ease-in-out infinite;
+    }
+    @keyframes scan-sweep {
+      0%   { top: 0; opacity: 1; }
+      100% { top: 100%; opacity: 0.2; }
+    }
+    #lobster-icon {
+      font-size: 4.5rem; line-height: 1;
+      animation: bob 2s ease-in-out infinite;
+      text-shadow: 0 0 30px var(--orange);
+    }
+    @keyframes bob { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+    #scan-msg { font-size: 0.72rem; letter-spacing: 0.1em; color: rgba(0,245,255,0.45); }
+    #sim-btn {
+      background: var(--dim); border: 1px solid var(--cyan);
+      color: var(--cyan); font-family: inherit; font-size: 0.78rem;
+      padding: 7px 20px; cursor: pointer; border-radius: 2px;
+      letter-spacing: 0.08em;
+    }
+    #sim-btn:hover { background: rgba(0,245,255,0.2); text-shadow: var(--glow); }
+
+    /* ── Form ── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media(max-width:480px){ .form-grid{ grid-template-columns: 1fr; } }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-label { font-size: 0.67rem; color: rgba(0,245,255,0.5); letter-spacing: 0.08em; }
+    .form-input {
+      background: rgba(0,14,24,0.85); border: 1px solid var(--border);
+      color: var(--cyan); font-family: inherit; font-size: 0.82rem;
+      padding: 7px 9px; border-radius: 2px; outline: none; width: 100%;
+    }
+    .form-input:focus { border-color: var(--cyan); box-shadow: var(--glow); }
+
+    .claw-toggle { display: flex; gap: 7px; }
+    .claw-btn {
+      flex: 1; background: rgba(0,8,18,0.85);
+      border: 1px solid var(--border); color: rgba(0,245,255,0.4);
+      font-family: inherit; font-size: 0.76rem;
+      padding: 8px 4px; cursor: pointer; border-radius: 2px;
+      transition: all 0.2s; text-align: center;
+    }
+    .claw-btn.sel {
+      background: rgba(0,245,255,0.14);
+      border-color: var(--cyan); color: var(--cyan); text-shadow: var(--glow);
+    }
+
+    #gps-box {
+      font-size: 0.72rem; padding: 7px 9px;
+      background: rgba(0,14,24,0.85); border: 1px solid var(--border);
+      border-radius: 2px;
+    }
+    #gps-box.ok   { border-color: var(--green); color: var(--green); }
+    #gps-box.wait { color: var(--orange); border-color: var(--orange); }
+    #gps-box.err  { color: var(--red);    border-color: var(--red);    }
+
+    /* ── Preview card ── */
+    #preview {
+      background: rgba(0,10,20,0.85);
+      border: 1px solid rgba(255,149,0,0.35);
+      border-radius: 4px; padding: 14px;
+    }
+    #preview .p-title {
+      font-size: 0.67rem; color: var(--orange);
+      letter-spacing: 0.14em; margin-bottom: 10px;
+    }
+    .preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .p-item .p-lbl { font-size: 0.62rem; color: rgba(0,245,255,0.38); }
+    .p-item .p-val { font-size: 0.88rem; color: #fff; margin-top: 2px; }
+    .p-val.ga { color: var(--orange); text-shadow: var(--glow-o); }
+    .p-val.gb { color: #4da8ff; }
+    .p-val.money { color: var(--green); text-shadow: var(--glow-g); font-size: 1.05rem; }
+
+    #save-btn {
+      background: linear-gradient(135deg,rgba(255,149,0,0.18),rgba(255,45,85,0.18));
+      border: 1px solid var(--orange); color: var(--orange);
+      font-family: inherit; font-size: 0.88rem; font-weight: bold;
+      padding: 12px; cursor: pointer; border-radius: 2px;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      text-shadow: var(--glow-o); transition: all 0.2s;
+    }
+    #save-btn:hover { background: linear-gradient(135deg,rgba(255,149,0,0.32),rgba(255,45,85,0.32)); box-shadow: var(--glow-o); }
+    #save-btn:active { transform: scale(0.98); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(0,25,8,0.96); border: 1px solid var(--green);
+      color: var(--green); font-size: 0.78rem;
+      padding: 9px 20px; border-radius: 4px; z-index: 9999;
+      text-shadow: var(--glow-g); white-space: nowrap;
+      transition: transform 0.28s, opacity 0.28s; opacity: 0;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ── Map view ── */
+    #view-map { padding: 12px; }
+    #map-stats-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .map-stat {
+      flex: 1; min-width: 100px;
+      background: rgba(0,8,18,0.7); border: 1px solid var(--border);
+      border-radius: 4px; padding: 9px; text-align: center;
+    }
+    .ms-lbl { font-size: 0.62rem; color: rgba(0,245,255,0.45); }
+    .ms-val { font-size: 1.05rem; margin-top: 3px; }
+
+    #map-ctrl-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .mctrl {
+      background: rgba(0,8,18,0.8); border: 1px solid var(--border);
+      color: rgba(0,245,255,0.55); font-family: inherit; font-size: 0.74rem;
+      padding: 6px 13px; cursor: pointer; border-radius: 2px; transition: all 0.2s;
+    }
+    .mctrl.on-red  { border-color: #ff5500; color: #ff7722; }
+    .mctrl.on-blue { border-color: #0066ff; color: #44aaff; }
+    .mctrl:hover { background: rgba(0,245,255,0.08); }
+
+    #map-wrap {
+      flex: 1; min-height: 340px;
+      border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+    }
+    #leaflet-map { width: 100%; height: 100%; min-height: 340px; }
+
+    #map-legend {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      padding: 9px 12px; background: rgba(0,8,18,0.8);
+      border: 1px solid var(--border); border-radius: 4px; font-size: 0.72rem;
+    }
+    .leg-item { display: flex; align-items: center; gap: 6px; }
+    .leg-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; }
+    .leg-dot.red  { background: radial-gradient(circle,#ff0000,#ff8800); }
+    .leg-dot.blue { background: radial-gradient(circle,#0044ff,#00aaff); }
+
+    /* ── Records view ── */
+    #rec-filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #rec-filter-row .form-input { max-width: 175px; }
+    .flt-btn {
+      background: rgba(0,8,18,0.8); border: 1px solid var(--border);
+      color: rgba(0,245,255,0.5); font-family: inherit; font-size: 0.72rem;
+      padding: 6px 11px; cursor: pointer; border-radius: 2px;
+    }
+    .flt-btn.sel { border-color: var(--cyan); color: var(--cyan); }
+    #export-btn {
+      background: rgba(57,255,20,0.08); border: 1px solid var(--green);
+      color: var(--green); font-family: inherit; font-size: 0.72rem;
+      padding: 6px 14px; cursor: pointer; border-radius: 2px; margin-left: auto;
+    }
+    #export-btn:hover { background: rgba(57,255,20,0.18); }
+
+    #tbl-wrap {
+      overflow: auto; flex: 1; max-height: 360px;
+      border: 1px solid var(--border); border-radius: 4px;
+    }
+    #rec-table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+    #rec-table th {
+      background: rgba(0,14,28,0.96); color: rgba(0,245,255,0.55);
+      padding: 8px 10px; text-align: left;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; letter-spacing: 0.07em; white-space: nowrap;
+    }
+    #rec-table td {
+      padding: 6px 10px; border-bottom: 1px solid rgba(0,245,255,0.05);
+      color: rgba(255,255,255,0.78); white-space: nowrap;
+    }
+    #rec-table tr:hover td { background: rgba(0,245,255,0.04); }
+    .ta { color: var(--orange); font-weight: bold; }
+    .tb { color: #4da8ff; }
+    .tv { color: var(--green); }
+
+    #rec-stats-bar {
+      display: flex; gap: 14px; flex-wrap: wrap; padding: 9px 12px;
+      background: rgba(0,8,18,0.7);
+      border: 1px solid var(--border); border-radius: 4px; font-size: 0.72rem;
+    }
+    .rs { display: flex; gap: 5px; align-items: center; }
+    .rs-lbl { color: rgba(0,245,255,0.45); }
+    .rs-val { color: #fff; font-weight: bold; }
+
+    .empty { text-align: center; padding: 36px; color: rgba(0,245,255,0.28); font-size: 0.78rem; }
+
+    .spinner {
+      display: inline-block; width: 11px; height: 11px;
+      border: 2px solid rgba(0,245,255,0.18); border-top-color: var(--cyan);
+      border-radius: 50%; animation: spin 0.75s linear infinite;
+      vertical-align: middle; margin-right: 5px;
+    }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(0,8,18,0.5); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+    /* ── Settlement View ── */
+    .settle-summary { display: flex; gap: 10px; flex-wrap: wrap; }
+    .settle-item {
+      flex: 1; min-width: 120px;
+      background: rgba(0,8,18,0.8);
+      border: 1px solid var(--border); border-radius: 4px;
+      padding: 10px 12px; text-align: center;
+    }
+    .settle-label { font-size: 0.62rem; color: rgba(0,245,255,0.45); }
+    .settle-val { font-size: 1.15rem; color: var(--orange); text-shadow: var(--glow-o); margin-top: 3px; }
+
+    /* ── Best-buyer match card ── */
+    #match-card {
+      background: rgba(0,14,24,0.92);
+      border: 2px solid var(--orange);
+      border-radius: 4px; padding: 14px;
+      box-shadow: var(--glow-o);
+    }
+    .match-subtitle {
+      font-size: 0.6rem; letter-spacing: 0.12em;
+      color: rgba(255,149,0,0.45); margin-bottom: 10px;
+    }
+    .match-buyer-name { font-size: 1.05rem; font-weight: bold; color: var(--orange); text-shadow: var(--glow-o); }
+    .match-prices { display: flex; gap: 18px; margin-top: 8px; flex-wrap: wrap; }
+    .match-price-item { font-size: 0.75rem; }
+    .match-price-item .mp-lbl { color: rgba(0,245,255,0.45); }
+    .match-price-item .mp-val-a { color: var(--orange); font-weight: bold; }
+    .match-price-item .mp-val-b { color: #4da8ff; font-weight: bold; }
+    .match-algo {
+      font-size: 0.63rem; color: rgba(0,245,255,0.38);
+      margin-top: 10px; font-family: 'Courier New', monospace;
+      border-top: 1px solid rgba(0,245,255,0.1); padding-top: 8px;
+    }
+    @keyframes match-pulse {
+      0%,100% { box-shadow: var(--glow-o); }
+      50%      { box-shadow: 0 0 28px #ff9500, 0 0 65px #ff950077; }
+    }
+    .match-animate { animation: match-pulse 1s ease 4; }
+
+    /* ── Price comparison table ── */
+    #price-cmp-tbl { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+    #price-cmp-tbl th {
+      background: rgba(0,14,28,0.96); color: rgba(0,245,255,0.55);
+      padding: 7px 10px; text-align: left;
+      border-bottom: 1px solid var(--border); letter-spacing: 0.07em; white-space: nowrap;
+    }
+    #price-cmp-tbl td {
+      padding: 6px 10px; border-bottom: 1px solid rgba(0,245,255,0.05);
+      color: rgba(255,255,255,0.78); white-space: nowrap;
+    }
+    #price-cmp-tbl tr.best-row td { background: rgba(255,149,0,0.07); }
+    .cmp-best { color: var(--orange); font-weight: bold; }
+    .cmp-pa { color: var(--orange); }
+    .cmp-pb { color: #4da8ff; }
+
+    /* ── Grade distribution bar ── */
+    .grade-bar-wrap {
+      height: 10px; background: rgba(0,14,24,0.8);
+      border-radius: 6px; overflow: hidden; margin: 6px 0;
+      display: flex;
+    }
+    .grade-bar-a { background: linear-gradient(90deg,#ff9500,#ff4400); transition: width 0.5s; }
+    .grade-bar-b { background: linear-gradient(90deg,#4da8ff,#0044ff); flex: 1; transition: width 0.5s; }
+
+    /* ── Logistics ticket ── */
+    #ticket-section { display: none; }
+    #ticket-section.visible { display: block; }
+    .ticket-header {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.68rem; letter-spacing: 0.12em;
+      color: var(--green); text-shadow: var(--glow-g); margin-bottom: 12px;
+    }
+    .ticket-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .t-item .t-lbl { font-size: 0.6rem; color: rgba(0,245,255,0.38); }
+    .t-item .t-val { font-size: 0.8rem; color: #fff; margin-top: 2px; word-break: break-all; }
+    .t-val.tg { color: var(--green); text-shadow: var(--glow-g); }
+    .t-val.to { color: var(--orange); text-shadow: var(--glow-o); }
+
+    #qr-wrap {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 8px; padding: 12px 0;
+    }
+    #qr-canvas { border: 1px solid rgba(0,245,255,0.22); border-radius: 4px; background: #000; }
+    .qr-label { font-size: 0.62rem; color: rgba(0,245,255,0.4); letter-spacing: 0.1em; }
+
+    .gps-track-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.68rem; padding: 5px 11px;
+      background: rgba(57,255,20,0.06); border: 1px solid rgba(57,255,20,0.25);
+      border-radius: 2px; color: var(--green);
+    }
+
+    #gen-ticket-btn {
+      background: linear-gradient(135deg,rgba(57,255,20,0.1),rgba(0,245,255,0.1));
+      border: 1px solid var(--green); color: var(--green);
+      font-family: inherit; font-size: 0.88rem; font-weight: bold;
+      padding: 12px; cursor: pointer; border-radius: 2px;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      text-shadow: var(--glow-g); transition: all 0.2s; width: 100%;
+    }
+    #gen-ticket-btn:hover { background: linear-gradient(135deg,rgba(57,255,20,0.2),rgba(0,245,255,0.2)); box-shadow: var(--glow-g); }
+    #gen-ticket-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    #settle-confirm-btn {
+      background: linear-gradient(135deg,rgba(255,45,85,0.12),rgba(255,149,0,0.12));
+      border: 1px solid var(--red); color: var(--red);
+      font-family: inherit; font-size: 0.82rem; font-weight: bold;
+      padding: 10px; cursor: pointer; border-radius: 2px;
+      letter-spacing: 0.1em; text-transform: uppercase; width: 100%;
+      transition: all 0.2s; margin-top: 8px;
+    }
+    #settle-confirm-btn:hover { box-shadow: var(--glow-r); }
+
+    /* ── Scan auto-match overlay ── */
+    #match-overlay {
+      position: absolute; inset: 0; z-index: 5;
+      background: rgba(0,6,14,0.93);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 7px;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    #match-overlay.show { opacity: 1; }
+    .mo-label { font-size: 0.62rem; letter-spacing: 0.15em; color: rgba(0,245,255,0.5); }
+    .mo-buyer { font-size: 0.95rem; font-weight: bold; color: var(--orange); text-shadow: var(--glow-o); }
+    .mo-price { font-size: 0.78rem; color: var(--green); text-shadow: var(--glow-g); }
+    .mo-algo  { font-size: 0.58rem; color: rgba(0,245,255,0.32); margin-top: 4px; }
+    @keyframes mo-bar { 0%{width:0} 100%{width:100%} }
+    .mo-progress-bar {
+      height: 2px; background: linear-gradient(90deg,var(--orange),var(--green));
+      border-radius: 1px; animation: mo-bar 0.85s ease forwards;
+    }
+  </style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="scanlines"></div>
+
+<div id="app">
+
+  <!-- Navigation -->
+  <nav id="nav">
+    <div class="logo">🦞 LOBSTER CATCH // SYS</div>
+    <button class="nav-btn active" onclick="showView('view-market')">📊 市场行情</button>
+    <button class="nav-btn" onclick="showView('view-scan')">📷 扫描记录</button>
+    <button class="nav-btn" onclick="showView('view-map')">🗺️ 热力图</button>
+    <button class="nav-btn" onclick="showView('view-records')">📋 捕捞记录</button>
+    <button class="nav-btn" onclick="showView('view-settle')" id="nav-settle">💰 收款</button>
+  </nav>
+
+  <!-- ══════════════════════════════════════
+       VIEW 1 · 市场行情 · Market Dashboard
+       ══════════════════════════════════════ -->
+  <div id="view-market" class="view active">
+    <div class="sec-title">// 实时买家报价 — LIVE BUYER QUOTES</div>
+
+    <div id="ticker-wrap"><span id="ticker-inner"></span></div>
+
+    <div class="summary-bar">
+      <div class="sum-item">
+        <div class="sum-label">Grade A 最高价</div>
+        <div class="sum-val" id="sum-ga">—</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Grade B 最高价</div>
+        <div class="sum-val" id="sum-gb" style="color:#4da8ff">—</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">最佳买家</div>
+        <div class="sum-val" id="sum-best" style="font-size:0.78rem">—</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">今日收录</div>
+        <div class="sum-val" id="sum-count">0</div>
+      </div>
+    </div>
+
+    <div class="sec-title">// 买家报价列表 — BUYER QUOTE BOARD</div>
+    <div id="buyers-grid"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       VIEW 2 · 扫描记录 · Scan & Record
+       ══════════════════════════════════════ -->
+  <div id="view-scan" class="view">
+    <div class="sec-title">// 扫描 & 记录捕捞 — SCAN & RECORD CATCH</div>
+
+    <div id="scan-zone">
+      <div id="lobster-icon">🦞</div>
+      <div id="scan-msg">// 点击下方按钮模拟 AI 扫描 //</div>
+      <button id="sim-btn" onclick="simulateScan()">▶ 模拟 AI 扫描</button>
+
+      <!-- auto-match overlay: appears immediately after scan completes -->
+      <div id="match-overlay">
+        <div class="mo-label">// 竞价匹配中 — BEST PRICE MATCHING //</div>
+        <div class="mo-progress-bar" id="mo-progress" style="width:0;display:none"></div>
+        <div class="mo-buyer"  id="mo-buyer">—</div>
+        <div class="mo-price"  id="mo-price">—</div>
+        <div class="mo-algo"   id="mo-algo">Best_Price = Max(所有买家报价)</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title" style="margin-bottom:12px">// 捕捞参数 — CATCH PARAMETERS</div>
+      <div class="form-grid">
+
+        <div class="form-group">
+          <div class="form-label">大螯数量 CLAW COUNT</div>
+          <div class="claw-toggle">
+            <button class="claw-btn sel" id="btn-claw1" onclick="setClaws(1)">1只螯 · Grade B</button>
+            <button class="claw-btn"     id="btn-claw2" onclick="setClaws(2)">2只螯 · Grade A</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">体重估计 WEIGHT (lbs)</div>
+          <input type="number" id="weight-in" class="form-input"
+                 value="1.2" min="0.3" max="8" step="0.1"
+                 oninput="onWeight(this.value)">
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">GPS 定位</div>
+          <div id="gps-box" class="wait"><span class="spinner"></span>定位中…</div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">备注 NOTES (可选)</div>
+          <input type="text" id="notes-in" class="form-input" placeholder="可选备注…">
+        </div>
+
+      </div>
+    </div>
+
+    <div id="preview">
+      <div class="p-title">// 预估收益分析 — VALUE ESTIMATE</div>
+      <div class="preview-grid">
+        <div class="p-item">
+          <div class="p-lbl">LOBSTER ID</div>
+          <div class="p-val" id="pv-id">—</div>
+        </div>
+        <div class="p-item">
+          <div class="p-lbl">等级 GRADE</div>
+          <div class="p-val" id="pv-grade">—</div>
+        </div>
+        <div class="p-item">
+          <div class="p-lbl">最佳买家 BEST BUYER</div>
+          <div class="p-val" id="pv-buyer" style="font-size:0.75rem">—</div>
+        </div>
+        <div class="p-item">
+          <div class="p-lbl">预估价值 VALUE</div>
+          <div class="p-val money" id="pv-value">$—</div>
+        </div>
+      </div>
+    </div>
+
+    <button id="save-btn" onclick="saveRecord()">
+      ▶▶ 保存捕捞记录 // SAVE CATCH RECORD
+    </button>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       VIEW 3 · 热力图 · GPS Heatmap
+       ══════════════════════════════════════ -->
+  <div id="view-map" class="view" style="padding:12px">
+    <div class="sec-title">// 捕捞坐标热力图 — GPS CATCH HEATMAP</div>
+
+    <div id="map-stats-row">
+      <div class="map-stat">
+        <div class="ms-lbl">🔴 高产红区坐标</div>
+        <div class="ms-val" id="ms-a" style="color:#ff6600">0</div>
+      </div>
+      <div class="map-stat">
+        <div class="ms-lbl">🔵 蓝区坐标</div>
+        <div class="ms-val" id="ms-b" style="color:#44aaff">0</div>
+      </div>
+      <div class="map-stat">
+        <div class="ms-lbl">总坐标数</div>
+        <div class="ms-val" id="ms-tot" style="color:var(--cyan)">0</div>
+      </div>
+      <div class="map-stat">
+        <div class="ms-lbl">总收益估值</div>
+        <div class="ms-val" id="ms-val" style="color:var(--green)">$0</div>
+      </div>
+    </div>
+
+    <div id="map-ctrl-row">
+      <button class="mctrl on-red"  id="tog-red"  onclick="toggleLayer('red')">🔴 高产红区</button>
+      <button class="mctrl on-blue" id="tog-blue" onclick="toggleLayer('blue')">🔵 小虾/母虾蓝区</button>
+      <button class="mctrl" onclick="seedDemo()">💾 导入演示数据</button>
+      <button class="mctrl" style="margin-left:auto" onclick="refreshMap()">⟳ 刷新地图</button>
+    </div>
+
+    <div id="map-wrap">
+      <div id="leaflet-map"></div>
+    </div>
+
+    <div id="map-legend">
+      <div class="leg-item"><div class="leg-dot red"></div> 高产红区 — Grade A（双螯·成熟龙虾）</div>
+      <div class="leg-item"><div class="leg-dot blue"></div> 保护蓝区 — Grade B（单螯·小虾·母虾，建议放生）</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       VIEW 4 · 捕捞记录 · Records
+       ══════════════════════════════════════ -->
+  <div id="view-records" class="view">
+    <div class="sec-title">// 捕捞数据库 — CATCH DATABASE</div>
+
+    <div id="rec-filter-row">
+      <input type="text" class="form-input" id="rec-search"
+             placeholder="搜索 ID / 买家…" oninput="filterRecs()">
+      <button class="flt-btn sel" id="flt-all" onclick="setGF('all')">全部</button>
+      <button class="flt-btn"     id="flt-a"   onclick="setGF('a')">Grade A</button>
+      <button class="flt-btn"     id="flt-b"   onclick="setGF('b')">Grade B</button>
+      <button id="export-btn" onclick="exportCSV()">↓ 导出 CSV</button>
+    </div>
+
+    <div id="tbl-wrap">
+      <table id="rec-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>时间</th>
+            <th>坐标 (lat, lng)</th>
+            <th>等级</th>
+            <th>体重</th>
+            <th>最佳买家</th>
+            <th>价值</th>
+          </tr>
+        </thead>
+        <tbody id="rec-tbody"></tbody>
+      </table>
+    </div>
+
+    <div id="rec-stats-bar">
+      <div class="rs"><span class="rs-lbl">总记录:</span><span class="rs-val" id="rst-tot">0</span></div>
+      <div class="rs"><span class="rs-lbl">Grade A:</span><span class="rs-val" id="rst-a" style="color:var(--orange)">0</span></div>
+      <div class="rs"><span class="rs-lbl">Grade B:</span><span class="rs-val" id="rst-b" style="color:#4da8ff">0</span></div>
+      <div class="rs"><span class="rs-lbl">总估值:</span><span class="rs-val" id="rst-v" style="color:var(--green)">$0.00</span></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       VIEW 5 · 收款闭环 · Payment Settlement
+       ══════════════════════════════════════ -->
+  <div id="view-settle" class="view">
+    <div class="sec-title">// 收款闭环 — PAYMENT SETTLEMENT LOOP</div>
+
+    <!-- Batch summary -->
+    <div class="settle-summary" id="settle-summary-bar">
+      <div class="settle-item">
+        <div class="settle-label">待结算虾只</div>
+        <div class="settle-val" id="st-count">0</div>
+      </div>
+      <div class="settle-item">
+        <div class="settle-label">Grade A</div>
+        <div class="settle-val" id="st-ga" style="color:var(--orange)">0</div>
+      </div>
+      <div class="settle-item">
+        <div class="settle-label">Grade B</div>
+        <div class="settle-val" id="st-gb" style="color:#4da8ff">0</div>
+      </div>
+      <div class="settle-item">
+        <div class="settle-label">批次总估值</div>
+        <div class="settle-val" id="st-val" style="color:var(--green)">$0</div>
+      </div>
+    </div>
+
+    <!-- Grade distribution bar -->
+    <div class="card">
+      <div class="sec-title" style="margin-bottom:8px">// 等级分布 — GRADE DISTRIBUTION</div>
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;margin-bottom:4px">
+        <span style="color:var(--orange)">Grade A: <span id="st-pct-a">0%</span></span>
+        <span style="color:#4da8ff">Grade B: <span id="st-pct-b">0%</span></span>
+      </div>
+      <div class="grade-bar-wrap">
+        <div class="grade-bar-a" id="grade-bar-a" style="width:0%"></div>
+        <div class="grade-bar-b" id="grade-bar-b" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Best-buyer auto-match result -->
+    <div class="sec-title">// 竞价匹配结果 — BEST PRICE AUTO-MATCH</div>
+    <div id="match-card">
+      <div class="match-subtitle">// 竞价匹配完成 — Best_Price = Max(Buyer_A_Price, Buyer_B_Price, …) //</div>
+      <div class="match-buyer-name" id="mc-name">—</div>
+      <div class="match-prices">
+        <div class="match-price-item">
+          <span class="mp-lbl">Grade A 最高价: </span>
+          <span class="mp-val-a" id="mc-pa">—</span>
+        </div>
+        <div class="match-price-item">
+          <span class="mp-lbl">Grade B 最高价: </span>
+          <span class="mp-val-b" id="mc-pb">—</span>
+        </div>
+      </div>
+      <div class="match-algo" id="mc-algo">// 等待第一次扫描…</div>
+    </div>
+
+    <!-- All-buyer price comparison table -->
+    <div class="card">
+      <div class="sec-title" style="margin-bottom:10px">// 全部买家报价对比 — ALL BUYER QUOTES</div>
+      <div style="overflow:auto;max-height:200px">
+        <table id="price-cmp-tbl">
+          <thead>
+            <tr>
+              <th>买家</th>
+              <th>Grade A (/lb)</th>
+              <th>Grade B (/lb)</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="price-cmp-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Generate Logistics Ticket button -->
+    <button id="gen-ticket-btn" onclick="doGenerateTicket()">
+      ▶▶ 生成物流票据 // GENERATE LOGISTICS TICKET
+    </button>
+
+    <!-- Logistics Ticket with QR Code -->
+    <div id="ticket-section" class="card">
+      <div class="ticket-header">📦 物流票据已生成 — LOGISTICS TICKET GENERATED</div>
+      <div class="ticket-grid">
+        <div class="t-item">
+          <div class="t-lbl">BATCH ID</div>
+          <div class="t-val to" id="tk-id">—</div>
+        </div>
+        <div class="t-item">
+          <div class="t-lbl">总虾只 TOTAL COUNT</div>
+          <div class="t-val" id="tk-cnt">—</div>
+        </div>
+        <div class="t-item">
+          <div class="t-lbl">等级分布 GRADE DIST.</div>
+          <div class="t-val" id="tk-dist">—</div>
+        </div>
+        <div class="t-item">
+          <div class="t-lbl">批次价值 VALUE</div>
+          <div class="t-val tg" id="tk-val">—</div>
+        </div>
+        <div class="t-item">
+          <div class="t-lbl">最佳买家 BEST BUYER</div>
+          <div class="t-val to" id="tk-buyer">—</div>
+        </div>
+        <div class="t-item">
+          <div class="t-lbl">时间戳 TIMESTAMP</div>
+          <div class="t-val" id="tk-ts">—</div>
+        </div>
+      </div>
+
+      <!-- GPS track badge -->
+      <div style="margin-top:12px;margin-bottom:12px">
+        <span class="gps-track-badge" id="tk-gps">📍 GPS 轨迹: 加载中…</span>
+      </div>
+
+      <!-- QR code -->
+      <div id="qr-wrap">
+        <canvas id="qr-canvas" width="200" height="200"></canvas>
+        <div class="qr-label">// 让收货员扫描此二维码直接结账 — SCAN TO SETTLE //</div>
+      </div>
+
+      <!-- Confirm settlement button -->
+      <button id="settle-confirm-btn" onclick="confirmSettlement()">
+        ✓ 确认收款完成 // CONFIRM PAYMENT RECEIVED
+      </button>
+    </div>
+
+  </div>
+
+</div><!-- #app -->
+
+<div id="toast"></div>
+
+<!-- Leaflet -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<!-- QR code generation -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   PARTICLE BACKGROUND
+   ═══════════════════════════════════════════════════════ */
+(function(){
+  const cv = document.getElementById('bg');
+  const cx = cv.getContext('2d');
+  let W, H, pts = [];
+
+  function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+
+  function Pt(){
+    this.r = () => {
+      this.x  = Math.random()*W; this.y = Math.random()*H;
+      this.vx = (Math.random()-.5)*.4; this.vy = (Math.random()-.5)*.4;
+      this.sz = Math.random()*1.4+.4; this.a = Math.random()*.45+.08;
+    };
+    this.r();
+    this.tick = function(){
+      this.x+=this.vx; this.y+=this.vy;
+      if(this.x<0||this.x>W||this.y<0||this.y>H) this.r();
+    };
+    this.draw = function(){
+      cx.beginPath(); cx.arc(this.x,this.y,this.sz,0,Math.PI*2);
+      cx.fillStyle=`rgba(0,245,255,${this.a})`; cx.fill();
+    };
+  }
+
+  function init(){ resize(); pts=Array.from({length:75},()=>new Pt()); }
+
+  function frame(){
+    cx.clearRect(0,0,W,H);
+    cx.fillStyle='#000a14'; cx.fillRect(0,0,W,H);
+    for(let i=0;i<pts.length;i++){
+      pts[i].tick(); pts[i].draw();
+      for(let j=i+1;j<pts.length;j++){
+        const dx=pts[i].x-pts[j].x, dy=pts[i].y-pts[j].y, d=Math.hypot(dx,dy);
+        if(d<95){
+          cx.beginPath(); cx.strokeStyle=`rgba(0,245,255,${.055*(1-d/95)})`;
+          cx.lineWidth=.5; cx.moveTo(pts[i].x,pts[i].y); cx.lineTo(pts[j].x,pts[j].y); cx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('resize',()=>{ resize(); pts.forEach(p=>p.r()); });
+  init(); frame();
+})();
+
+
+/* ═══════════════════════════════════════════════════════
+   DATA & STATE
+   ═══════════════════════════════════════════════════════ */
+const BUYER_BASE = [
+  { id:'AC001', name:'Atlantic_Choice_Inc',  flag:'🇨🇦', ga:15.50, gb:10.50 },
+  { id:'NL001', name:'Neptune_Lobster_Co',   flag:'🇺🇸', ga:15.20, gb:10.20 },
+  { id:'SE001', name:'SeaEast_Premium_Co',   flag:'🇰🇷', ga:15.10, gb:10.00 },
+  { id:'GS001', name:'Global_Sea_Express',   flag:'🇨🇳', ga:14.80, gb: 9.50 },
+  { id:'OC001', name:'Ocean_Crown_Trading',  flag:'🇯🇵', ga:14.40, gb: 9.20 },
+  { id:'MF001', name:'Maritime_Fresh_Ltd',   flag:'🇬🇧', ga:13.95, gb: 9.80 },
+];
+
+let buyers   = BUYER_BASE.map(b=>({...b}));
+let prevPx   = {};
+buyers.forEach(b=>{ prevPx[b.id]={ga:b.ga,gb:b.gb}; });
+
+let records  = JSON.parse(localStorage.getItem('lobster_records')||'[]');
+let scanSt   = { claws:1, weight:1.2 };
+let gps      = null;
+let gfilt    = 'all';
+let layerOn  = { red:true, blue:true };
+
+
+/* ═══════════════════════════════════════════════════════
+   GPS
+   ═══════════════════════════════════════════════════════ */
+function grabGPS(){
+  const el = document.getElementById('gps-box');
+  el.className='wait'; el.innerHTML='<span class="spinner"></span>定位中…';
+  if(!navigator.geolocation){
+    gps={lat:44.6400,lng:-63.5700};
+    el.className='err'; el.textContent='⚠ 不支持GPS，使用默认坐标';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    p=>{
+      gps={lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6)};
+      el.className='ok'; el.textContent=`✓ ${gps.lat.toFixed(4)}, ${gps.lng.toFixed(4)}`;
+    },
+    ()=>{
+      gps={lat:+(44.60+Math.random()*.16).toFixed(6),
+           lng:+(-63.70+Math.random()*.22).toFixed(6)};
+      el.className='ok';
+      el.textContent=`~ ${gps.lat.toFixed(4)}, ${gps.lng.toFixed(4)} [模拟]`;
+    },
+    {timeout:5000}
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   BUYER LOGIC
+   ═══════════════════════════════════════════════════════ */
+function bestBuyer(grade){ const k=grade==='Grade_A'?'ga':'gb'; return buyers.reduce((b,c)=>c[k]>b[k]?c:b); }
+function calcVal(grade,w){ const k=grade==='Grade_A'?'ga':'gb'; return +(bestBuyer(grade)[k]*w).toFixed(2); }
+
+function fluctuate(){
+  buyers.forEach(b=>{
+    prevPx[b.id]={ga:b.ga,gb:b.gb};
+    b.ga=Math.max(10,+(b.ga+(Math.random()-.47)*.28).toFixed(2));
+    b.gb=Math.max(7, +(b.gb+(Math.random()-.47)*.20).toFixed(2));
+  });
+  renderBuyers(); updateSummary(); updatePreview();
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   RENDER BUYERS
+   ═══════════════════════════════════════════════════════ */
+function renderBuyers(){
+  const bA=bestBuyer('Grade_A'), bB=bestBuyer('Grade_B');
+  document.getElementById('buyers-grid').innerHTML = buyers.map(b=>{
+    const pa=prevPx[b.id], topA=b.id===bA.id, topB=b.id===bB.id;
+    const ac=b.ga>pa.ga?'up':b.ga<pa.ga?'down':'';
+    const bc=b.gb>pa.gb?'up':b.gb<pa.gb?'down':'';
+    const at=b.ga>pa.ga?'↑':b.ga<pa.ga?'↓':'–';
+    const bt=b.gb>pa.gb?'↑':b.gb<pa.gb?'↓':'–';
+    const isTop=topA||topB;
+    return `
+      <div class="buyer-card ${isTop?'top':''}">
+        ${isTop?`<div class="badge">${topA&&topB?'双榜No.1':topA?'A级最高':'B级最高'}</div>`:''}
+        <div class="buyer-name">${b.flag} ${b.name.replace(/_/g,' ')}</div>
+        <div class="buyer-id"># ${b.id}</div>
+        <div class="price-row">
+          <span class="price-label">Grade A:</span>
+          <span class="price-a ${ac}">$${b.ga.toFixed(2)}/lb ${at}</span>
+        </div>
+        <div class="price-row">
+          <span class="price-label">Grade B:</span>
+          <span class="price-b ${bc}">$${b.gb.toFixed(2)}/lb ${bt}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function updateSummary(){
+  const bA=bestBuyer('Grade_A'), bB=bestBuyer('Grade_B');
+  document.getElementById('sum-ga').textContent    = `$${bA.ga.toFixed(2)}/lb`;
+  document.getElementById('sum-gb').textContent    = `$${bB.gb.toFixed(2)}/lb`;
+  document.getElementById('sum-best').textContent  = bA.name.replace(/_/g,' ');
+  document.getElementById('sum-count').textContent = records.length;
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   TICKER
+   ═══════════════════════════════════════════════════════ */
+let tickPos = innerWidth;
+function runTicker(){
+  const el = document.getElementById('ticker-inner');
+  el.textContent = '>> '+buyers.map(b=>`${b.flag} ${b.name.replace(/_/g,' ')}: A $${b.ga.toFixed(2)} | B $${b.gb.toFixed(2)}`).join('   ///   ')+'   ';
+  tickPos = innerWidth;
+  (function tick(){
+    tickPos -= .7;
+    if(tickPos < -el.scrollWidth) tickPos = innerWidth;
+    el.style.transform = `translateX(${tickPos}px)`;
+    requestAnimationFrame(tick);
+  })();
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   SCAN CONTROLS
+   ═══════════════════════════════════════════════════════ */
+function setClaws(n){
+  scanSt.claws=n;
+  document.getElementById('btn-claw1').classList.toggle('sel',n===1);
+  document.getElementById('btn-claw2').classList.toggle('sel',n===2);
+  updatePreview();
+}
+
+function onWeight(v){ scanSt.weight=parseFloat(v)||1.0; updatePreview(); }
+
+function updatePreview(){
+  const grade = scanSt.claws>=2?'Grade_A':'Grade_B';
+  const best  = bestBuyer(grade);
+  const val   = calcVal(grade,scanSt.weight);
+  const nid   = `Unique_ID_${String(records.length+1).padStart(3,'0')}`;
+  document.getElementById('pv-id').textContent    = nid;
+  const ge = document.getElementById('pv-grade');
+  ge.textContent = grade; ge.className = `p-val ${grade==='Grade_A'?'ga':'gb'}`;
+  document.getElementById('pv-buyer').textContent = best.name.replace(/_/g,' ');
+  document.getElementById('pv-value').textContent = `$${val.toFixed(2)}`;
+}
+
+function simulateScan(){
+  const msg = document.getElementById('scan-msg');
+  msg.textContent = '// AI 识别中…';
+  document.getElementById('sim-btn').disabled = true;
+  setTimeout(()=>{
+    const claws  = Math.random()>.38 ? 2 : 1;
+    const weight = +(0.7+Math.random()*2.6).toFixed(1);
+    scanSt.claws=claws; scanSt.weight=weight;
+    document.getElementById('weight-in').value = weight;
+    setClaws(claws);
+    msg.textContent = `// 扫描完成 — 检测到 ${claws} 只大螯，体重 ${weight} lbs //`;
+    document.getElementById('sim-btn').disabled = false;
+    grabGPS();
+    showMatchOverlay(claws>=2?'Grade_A':'Grade_B');
+  }, 900);
+}
+
+/* 扫描完成后立即弹出竞价匹配覆层 */
+function showMatchOverlay(grade){
+  const best  = bestBuyer(grade);
+  const bA    = bestBuyer('Grade_A');
+  const bB    = bestBuyer('Grade_B');
+  const ov    = document.getElementById('match-overlay');
+  const bar   = document.getElementById('mo-progress');
+
+  document.getElementById('mo-buyer').textContent =
+    `🏆 ${best.name.replace(/_/g,' ')}`;
+  document.getElementById('mo-price').textContent =
+    `Grade A $${bA.ga.toFixed(2)}/lb · Grade B $${bB.gb.toFixed(2)}/lb`;
+  document.getElementById('mo-algo').textContent  =
+    `Best_Price = Max(${buyers.map(b=>`$${b[grade==='Grade_A'?'ga':'gb'].toFixed(2)}`).join(', ')})`;
+
+  bar.style.display='block'; bar.style.width='0';
+  ov.classList.add('show');
+
+  /* animate progress bar then fade out */
+  requestAnimationFrame(()=>{
+    bar.style.transition='width 0.85s ease';
+    bar.style.width='100%';
+  });
+  setTimeout(()=>ov.classList.remove('show'), 2800);
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   SAVE RECORD
+   ═══════════════════════════════════════════════════════ */
+function saveRecord(){
+  const grade = scanSt.claws>=2?'Grade_A':'Grade_B';
+  const best  = bestBuyer(grade);
+  const k     = grade==='Grade_A'?'ga':'gb';
+  const loc   = gps || {lat:44.6400,lng:-63.5700};
+
+  const rec = {
+    lobster_id:      `Unique_ID_${String(records.length+1).padStart(3,'0')}`,
+    gps_location:    { lat:loc.lat, lng:loc.lng },
+    grade:           grade,
+    weight_est:      `${scanSt.weight} lbs`,
+    potential_buyer: best.name,
+    value:           +(best[k]*scanSt.weight).toFixed(2),
+    timestamp:       new Date().toISOString(),
+    notes:           document.getElementById('notes-in').value||''
+  };
+
+  records.push(rec);
+  localStorage.setItem('lobster_records',JSON.stringify(records));
+
+  updatePreview(); updateSummary(); renderRecs();
+  /* auto-update heatmap layer every save */
+  if(leafMap) rebuildHeat();
+  updateMapStats();
+  renderSettleView();
+  toast(`✓ ${rec.lobster_id} | ${rec.grade} | $${rec.value.toFixed(2)} → ${rec.potential_buyer.replace(/_/g,' ')}`);
+  document.getElementById('notes-in').value='';
+  grabGPS();
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   TOAST
+   ═══════════════════════════════════════════════════════ */
+let toastTimer;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),3200);
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   RECORDS TABLE
+   ═══════════════════════════════════════════════════════ */
+function setGF(f){
+  gfilt=f;
+  ['all','a','b'].forEach(x=>document.getElementById(`flt-${x}`).classList.toggle('sel',x===f));
+  filterRecs();
+}
+
+function filterRecs(){
+  const q = document.getElementById('rec-search').value.toLowerCase();
+  let list = [...records];
+  if(gfilt==='a') list=list.filter(r=>r.grade==='Grade_A');
+  if(gfilt==='b') list=list.filter(r=>r.grade!=='Grade_A');
+  if(q) list=list.filter(r=>r.lobster_id.toLowerCase().includes(q)||r.potential_buyer.toLowerCase().includes(q));
+  renderTable(list);
+}
+
+function renderRecs(){
+  filterRecs();
+  const totV=records.reduce((s,r)=>s+r.value,0);
+  const cA=records.filter(r=>r.grade==='Grade_A').length;
+  const cB=records.filter(r=>r.grade!=='Grade_A').length;
+  document.getElementById('rst-tot').textContent=records.length;
+  document.getElementById('rst-a').textContent=cA;
+  document.getElementById('rst-b').textContent=cB;
+  document.getElementById('rst-v').textContent=`$${totV.toFixed(2)}`;
+}
+
+function renderTable(list){
+  const tb=document.getElementById('rec-tbody');
+  if(!list.length){ tb.innerHTML=`<tr><td colspan="7"><div class="empty">暂无记录 — 开始捕捞扫描！</div></td></tr>`; return; }
+  tb.innerHTML=[...list].reverse().map(r=>{
+    const d=new Date(r.timestamp);
+    const ts=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    const coord=`${r.gps_location.lat.toFixed(4)}, ${r.gps_location.lng.toFixed(4)}`;
+    const gc=r.grade==='Grade_A'?'ta':'tb';
+    return `<tr>
+      <td>${r.lobster_id}</td>
+      <td>${ts}</td>
+      <td style="font-size:.64rem">${coord}</td>
+      <td class="${gc}">${r.grade}</td>
+      <td>${r.weight_est}</td>
+      <td style="font-size:.67rem">${r.potential_buyer.replace(/_/g,' ')}</td>
+      <td class="tv">$${r.value.toFixed(2)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function exportCSV(){
+  if(!records.length){ toast('⚠ 暂无数据可导出'); return; }
+  const hdr=['lobster_id','timestamp','lat','lng','grade','weight_est','potential_buyer','value','notes'];
+  const rows=records.map(r=>[r.lobster_id,r.timestamp,r.gps_location.lat,r.gps_location.lng,
+                               r.grade,r.weight_est,r.potential_buyer,r.value,r.notes||'']);
+  const csv=[hdr,...rows].map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`lobster_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  toast('✓ CSV 已导出');
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   MAP & HEATMAP
+   ═══════════════════════════════════════════════════════ */
+let leafMap=null, heatRed=null, heatBlue=null;
+
+function initMap(){
+  updateMapStats();
+  if(!leafMap){
+    setTimeout(()=>{
+      leafMap=L.map('leaflet-map').setView([44.64,-63.57],10);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+        attribution:'© <a href="https://openstreetmap.org">OpenStreetMap</a>'
+      }).addTo(leafMap);
+      rebuildHeat();
+    },120);
+  } else {
+    leafMap.invalidateSize();
+    rebuildHeat();
+  }
+}
+
+function rebuildHeat(){
+  if(!leafMap) return;
+  if(heatRed)  { leafMap.removeLayer(heatRed);  heatRed=null; }
+  if(heatBlue) { leafMap.removeLayer(heatBlue); heatBlue=null; }
+
+  const ptsA = records.filter(r=>r.grade==='Grade_A')
+                       .map(r=>[r.gps_location.lat, r.gps_location.lng, 0.85]);
+  const ptsB = records.filter(r=>r.grade!=='Grade_A')
+                       .map(r=>[r.gps_location.lat, r.gps_location.lng, 0.85]);
+
+  if(ptsA.length && layerOn.red){
+    heatRed = L.heatLayer(ptsA,{
+      radius:30, blur:20, maxZoom:16,
+      gradient:{0.15:'#ffaa00',0.45:'#ff4400',1.0:'#ff0000'}
+    }).addTo(leafMap);
+  }
+  if(ptsB.length && layerOn.blue){
+    heatBlue = L.heatLayer(ptsB,{
+      radius:30, blur:20, maxZoom:16,
+      gradient:{0.15:'#00ddff',0.45:'#0077ff',1.0:'#0022cc'}
+    }).addTo(leafMap);
+  }
+
+  const all=[...ptsA,...ptsB];
+  if(all.length>0){
+    const bnds=L.latLngBounds(all.map(p=>[p[0],p[1]]));
+    leafMap.fitBounds(bnds.pad(.12));
+  }
+}
+
+function toggleLayer(t){
+  layerOn[t]=!layerOn[t];
+  const btn=document.getElementById(`tog-${t}`);
+  btn.className=`mctrl${layerOn[t]?' on-'+t:''}`;
+  rebuildHeat();
+}
+
+function refreshMap(){ rebuildHeat(); updateMapStats(); toast('✓ 热力图已刷新'); }
+
+function updateMapStats(){
+  const cA=records.filter(r=>r.grade==='Grade_A').length;
+  const cB=records.filter(r=>r.grade!=='Grade_A').length;
+  const tv=records.reduce((s,r)=>s+r.value,0);
+  document.getElementById('ms-a').textContent=cA;
+  document.getElementById('ms-b').textContent=cB;
+  document.getElementById('ms-tot').textContent=records.length;
+  document.getElementById('ms-val').textContent=`$${tv.toFixed(2)}`;
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   DEMO DATA SEED  (Halifax, NS area)
+   ═══════════════════════════════════════════════════════ */
+function seedDemo(){
+  const pts=[
+    [44.6520,-63.5980,'Grade_A'],[44.6234,-63.6120,'Grade_B'],[44.6789,-63.5450,'Grade_A'],
+    [44.6100,-63.6300,'Grade_B'],[44.6950,-63.5200,'Grade_A'],[44.6400,-63.5700,'Grade_A'],
+    [44.6600,-63.5600,'Grade_A'],[44.6300,-63.5900,'Grade_B'],[44.6750,-63.6000,'Grade_A'],
+    [44.6150,-63.5500,'Grade_B'],[44.6480,-63.6200,'Grade_A'],[44.6820,-63.5700,'Grade_A'],
+    [44.6250,-63.5300,'Grade_A'],[44.7000,-63.5800,'Grade_A'],[44.6380,-63.6050,'Grade_B'],
+    [44.6540,-63.5100,'Grade_A'],[44.6170,-63.6400,'Grade_B'],[44.6700,-63.5350,'Grade_A'],
+    [44.6420,-63.5850,'Grade_A'],[44.6580,-63.6150,'Grade_B'],[44.6330,-63.5650,'Grade_A'],
+    [44.6660,-63.5820,'Grade_B'],[44.6870,-63.5430,'Grade_A'],[44.6090,-63.6050,'Grade_B'],
+    [44.6720,-63.6080,'Grade_A'],
+  ];
+  const buyerNames=['Atlantic_Choice_Inc','Neptune_Lobster_Co','Global_Sea_Express','SeaEast_Premium_Co','Ocean_Crown_Trading'];
+  const existing=new Set(records.map(r=>r.lobster_id));
+  let added=0;
+
+  pts.forEach(([lat,lng,grade],i)=>{
+    const id=`Demo_ID_${String(i+1).padStart(3,'0')}`;
+    if(existing.has(id)) return;
+    const w=+(0.8+Math.random()*2.4).toFixed(1);
+    const bname=buyerNames[i%buyerNames.length];
+    const price=grade==='Grade_A'?15.50:10.20;
+    records.push({
+      lobster_id: id,
+      gps_location:{ lat:+(lat+(Math.random()-.5)*.012).toFixed(6), lng:+(lng+(Math.random()-.5)*.012).toFixed(6) },
+      grade, weight_est:`${w} lbs`, potential_buyer:bname,
+      value:+(price*w).toFixed(2),
+      timestamp:new Date(Date.now()-i*3700000*(1+Math.random()*.5)).toISOString(),
+      notes:''
+    });
+    added++;
+  });
+
+  localStorage.setItem('lobster_records',JSON.stringify(records));
+  updateMapStats(); rebuildHeat(); renderRecs(); updateSummary();
+  toast(`✓ 导入 ${added} 条演示数据`);
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   SETTLEMENT & LOGISTICS TICKET
+   ═══════════════════════════════════════════════════════ */
+
+/** Unsettled = records without a settled flag */
+function unsettledRecords(){ return records.filter(r=>!r.settled); }
+
+/** Generate a unique batch fingerprint ID */
+function generateBatchID(){
+  return 'BATCH-' +
+    Date.now().toString(36).toUpperCase() + '-' +
+    Math.random().toString(36).substr(2,5).toUpperCase();
+}
+
+/** Return compact GPS track from unsettled records (max 15 points) */
+function getStoredGPSTrack(){
+  return unsettledRecords().slice(0,15).map(r=>({
+    lat: r.gps_location.lat, lng: r.gps_location.lng, grade: r.grade
+  }));
+}
+
+/** Render the settlement view with live batch data */
+function renderSettleView(){
+  const batch  = unsettledRecords();
+  const cA     = batch.filter(r=>r.grade==='Grade_A').length;
+  const cB     = batch.filter(r=>r.grade!=='Grade_A').length;
+  const total  = batch.length;
+  const totVal = batch.reduce((s,r)=>s+r.value,0);
+  const pctA   = total ? Math.round(cA/total*100) : 0;
+  const pctB   = 100 - pctA;
+
+  document.getElementById('st-count').textContent = total;
+  document.getElementById('st-ga').textContent    = cA;
+  document.getElementById('st-gb').textContent    = cB;
+  document.getElementById('st-val').textContent   = `$${totVal.toFixed(2)}`;
+  document.getElementById('st-pct-a').textContent = `${pctA}%`;
+  document.getElementById('st-pct-b').textContent = `${pctB}%`;
+  document.getElementById('grade-bar-a').style.width = `${pctA}%`;
+
+  /* Update best-buyer match card */
+  const bA   = bestBuyer('Grade_A');
+  const bB   = bestBuyer('Grade_B');
+  /* 算法: Best_Price = Max(Buyer_A_Price, Buyer_B_Price) — pick overall best */
+  const overallBest = bA.ga >= bB.ga ? bA : bB;
+
+  document.getElementById('mc-name').textContent  = overallBest.name.replace(/_/g,' ');
+  document.getElementById('mc-pa').textContent    = `$${bA.ga.toFixed(2)}/lb`;
+  document.getElementById('mc-pb').textContent    = `$${bB.gb.toFixed(2)}/lb`;
+  document.getElementById('mc-algo').textContent  =
+    `Best_Price = Max(${buyers.map(b=>`$${b.ga.toFixed(2)}`).join(', ')}) = $${bA.ga.toFixed(2)}/lb [Grade A]`;
+
+  /* Update price comparison table */
+  const tbody = document.getElementById('price-cmp-tbody');
+  tbody.innerHTML = [...buyers]
+    .sort((a,b)=>b.ga-a.ga)
+    .map(b=>{
+      const isTopA = b.id===bA.id, isTopB = b.id===bB.id;
+      const mark   = isTopA && isTopB ? '🏆 双榜No.1' : isTopA ? '🥇 A级最优' : isTopB ? '🥇 B级最优' : '';
+      return `<tr class="${isTopA||isTopB?'best-row':''}">
+        <td>${b.flag} ${b.name.replace(/_/g,' ')}</td>
+        <td class="cmp-pa ${isTopA?'cmp-best':''}">$${b.ga.toFixed(2)}</td>
+        <td class="cmp-pb ${isTopB?'cmp-best':''}">$${b.gb.toFixed(2)}</td>
+        <td>${mark}</td>
+      </tr>`;
+    }).join('');
+
+  /* enable/disable generate button */
+  const btn = document.getElementById('gen-ticket-btn');
+  if(btn) btn.disabled = total === 0;
+}
+
+/**
+ * generateLogisticsTicket – 生成该批次的数字指纹
+ * Mirrors the spec structure exactly.
+ */
+function generateLogisticsTicket(batchData){
+  const ticket = {
+    batch_id:           generateBatchID(),
+    total_count:        batchData.count,
+    grade_distribution: { A: batchData.pctA, B: batchData.pctB },
+    total_value:        batchData.totalValue,
+    best_buyer:         batchData.bestBuyer,
+    best_price_a:       batchData.bestPriceA,
+    best_price_b:       batchData.bestPriceB,
+    timestamp:          Date.now(),
+    gps_track:          getStoredGPSTrack()  // 捕捞区域热力图凭证
+  };
+  return ticket;
+}
+
+/** Render QR code onto canvas using QRious */
+function renderQR(data){
+  const canvas = document.getElementById('qr-canvas');
+  if(typeof QRious === 'undefined'){
+    /* fallback: use qrserver.com image API if QRious not loaded */
+    const img = document.createElement('img');
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=00f5ff&bgcolor=000000&data=${encodeURIComponent(data)}`;
+    img.style = 'width:200px;height:200px;border-radius:4px';
+    canvas.parentNode.replaceChild(img, canvas);
+    return;
+  }
+  /* Cyberpunk cyan QR on black */
+  new QRious({
+    element:         canvas,
+    value:           data,
+    size:            200,
+    level:           'M',
+    background:      '#000000',
+    backgroundAlpha: 1,
+    foreground:      '#00f5ff',
+    foregroundAlpha: 1,
+    padding:         8
+  });
+}
+
+/** Called when "生成物流票据" button is clicked */
+function doGenerateTicket(){
+  const batch   = unsettledRecords();
+  if(!batch.length){ toast('⚠ 暂无待结算记录'); return; }
+
+  const cA      = batch.filter(r=>r.grade==='Grade_A').length;
+  const cB      = batch.length - cA;
+  const totVal  = batch.reduce((s,r)=>s+r.value,0);
+  const pctA    = batch.length ? Math.round(cA/batch.length*100) : 0;
+  const bA      = bestBuyer('Grade_A');
+  const bB      = bestBuyer('Grade_B');
+
+  const ticket  = generateLogisticsTicket({
+    count:      batch.length,
+    pctA,
+    pctB:       100-pctA,
+    totalValue: +totVal.toFixed(2),
+    bestBuyer:  bA.name,
+    bestPriceA: bA.ga,
+    bestPriceB: bB.gb
+  });
+
+  /* Populate ticket UI */
+  const ts = new Date(ticket.timestamp);
+  document.getElementById('tk-id').textContent    = ticket.batch_id;
+  document.getElementById('tk-cnt').textContent   = `${ticket.total_count} 只`;
+  document.getElementById('tk-dist').textContent  = `A:${ticket.grade_distribution.A}% / B:${ticket.grade_distribution.B}%`;
+  document.getElementById('tk-val').textContent   = `$${ticket.total_value.toFixed(2)}`;
+  document.getElementById('tk-buyer').textContent = ticket.best_buyer.replace(/_/g,' ');
+  document.getElementById('tk-ts').textContent    =
+    `${ts.getFullYear()}-${String(ts.getMonth()+1).padStart(2,'0')}-${String(ts.getDate()).padStart(2,'0')} ` +
+    `${String(ts.getHours()).padStart(2,'0')}:${String(ts.getMinutes()).padStart(2,'0')}`;
+
+  const gpsTrack = ticket.gps_track;
+  document.getElementById('tk-gps').textContent =
+    `📍 GPS 轨迹凭证: ${gpsTrack.length} 个坐标点 · ` +
+    (gpsTrack.length
+      ? `中心 ${gpsTrack[0].lat.toFixed(3)}, ${gpsTrack[0].lng.toFixed(3)}`
+      : '无 GPS 数据');
+
+  /* Compact JSON payload for QR code (omit heavy gps_track array) */
+  const qrPayload = JSON.stringify({
+    id:    ticket.batch_id,
+    cnt:   ticket.total_count,
+    dist:  ticket.grade_distribution,
+    val:   ticket.total_value,
+    buyer: ticket.best_buyer,
+    pa:    ticket.best_price_a,
+    pb:    ticket.best_price_b,
+    ts:    ticket.timestamp,
+    gps:   gpsTrack.length   // attach count only; full track in localStorage
+  });
+
+  renderQR(qrPayload);
+
+  /* Show the ticket section */
+  const sec = document.getElementById('ticket-section');
+  sec.classList.add('visible');
+  sec.scrollIntoView({behavior:'smooth', block:'start'});
+
+  /* Animate the match card */
+  const mc = document.getElementById('match-card');
+  mc.classList.remove('match-animate');
+  void mc.offsetWidth; // reflow
+  mc.classList.add('match-animate');
+
+  /* Persist ticket ID to localStorage */
+  const ticketStore = JSON.parse(localStorage.getItem('lobster_tickets')||'[]');
+  ticketStore.push({ ...ticket, gps_track: gpsTrack });
+  localStorage.setItem('lobster_tickets', JSON.stringify(ticketStore));
+
+  toast(`✓ 物流票据已生成: ${ticket.batch_id}`);
+}
+
+/** Mark all unsettled records as settled */
+function confirmSettlement(){
+  const batch = unsettledRecords();
+  if(!batch.length){ toast('⚠ 无待结算记录'); return; }
+  records.forEach(r=>{ if(!r.settled) r.settled=true; });
+  localStorage.setItem('lobster_records',JSON.stringify(records));
+  document.getElementById('ticket-section').classList.remove('visible');
+  renderSettleView(); renderRecs(); updateSummary();
+  /* update heatmap to reflect settled status */
+  if(leafMap) rebuildHeat(); updateMapStats();
+  toast(`✓ ${batch.length} 只龙虾已结算完成！`);
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   NAVIGATION
+   ═══════════════════════════════════════════════════════ */
+const VIEW_IDX={'view-market':0,'view-scan':1,'view-map':2,'view-records':3,'view-settle':4};
+
+function showView(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-btn')[VIEW_IDX[id]].classList.add('active');
+  if(id==='view-map')     initMap();
+  if(id==='view-records') renderRecs();
+  if(id==='view-settle')  renderSettleView();
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   BOOT
+   ═══════════════════════════════════════════════════════ */
+(function boot(){
+  renderBuyers();
+  updateSummary();
+  renderRecs();
+  updatePreview();
+  renderSettleView();
+  grabGPS();
+  runTicker();
+  setInterval(fluctuate, 3000);
+  /* keep settlement view live as prices fluctuate */
+  setInterval(()=>{
+    if(document.getElementById('view-settle').classList.contains('active')) renderSettleView();
+  }, 3100);
+})();
+</script>
+</body>
+</html>
