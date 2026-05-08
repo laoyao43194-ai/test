@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>诚信榜 — HafaFish</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- ── Navbar ─────────────────────────────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="navbar-brand">
+    <span class="logo">🐟</span>
+    HafaFish
+  </div>
+  <ul class="navbar-nav">
+    <li><a href="/" id="nav-home">订单广场</a></li>
+    <li><a href="/reputation.html" class="active" id="nav-rep">诚信榜</a></li>
+  </ul>
+  <div class="user-switcher">
+    <button class="user-pill" id="user-pill-btn">
+      <span id="current-user-avatar">👤</span>
+      <span id="current-user-name">查看评分</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<div class="hero">
+  <h1>🏆 诚信红黑榜</h1>
+  <p>在哈法渔业圈，名声比金子还贵。每一笔交易都在塑造你的信誉——上红榜，还是黑榜，全看你的表现。</p>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="num" id="stat-red-stars">—</div>
+      <div class="lbl">🌟 诚信之星</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="stat-blacklisted">—</div>
+      <div class="lbl">⚠️ 黑榜人数</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="stat-avg-score">—</div>
+      <div class="lbl">平均信用分</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Algorithm Explainer ─────────────────────────────────────────────────── -->
+<div style="background:#fff; border-bottom:1px solid var(--border); padding:1.25rem 0">
+  <div class="container">
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:1.5rem;justify-content:center">
+      <div style="text-align:center">
+        <div style="font-size:1.5rem;font-weight:800;color:var(--ocean)">50%</div>
+        <div style="font-size:.85rem;font-weight:600;margin:.2rem 0">履约率</div>
+        <div style="font-size:.75rem;color:var(--muted)">接单后实际完成比例</div>
+      </div>
+      <div style="font-size:1.5rem;color:var(--border)">+</div>
+      <div style="text-align:center">
+        <div style="font-size:1.5rem;font-weight:800;color:var(--wave)">30%</div>
+        <div style="font-size:.85rem;font-weight:600;margin:.2rem 0">规格准确度</div>
+        <div style="font-size:.75rem;color:var(--muted)">AI扫描 vs 岸边复核吻合度</div>
+      </div>
+      <div style="font-size:1.5rem;color:var(--border)">+</div>
+      <div style="text-align:center">
+        <div style="font-size:1.5rem;font-weight:800;color:var(--gold)">20%</div>
+        <div style="font-size:.85rem;font-weight:600;margin:.2rem 0">评价分</div>
+        <div style="font-size:.75rem;color:var(--muted)">交易后互评（1-5星）</div>
+      </div>
+      <div style="font-size:1.5rem;color:var(--border)">=</div>
+      <div style="text-align:center">
+        <div style="font-size:1.5rem;font-weight:800;color:var(--green)">信用总分</div>
+        <div style="font-size:.78rem;color:var(--muted);margin-top:.3rem">
+          ≥85 🌟红榜 · ≥60 正常 · ≥40 观察 · &lt;40 ⚫黑榜
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main Content ────────────────────────────────────────────────────────── -->
+<div class="container">
+  <div class="section">
+
+    <!-- Tabs -->
+    <div class="rep-board-tabs">
+      <button class="tab-btn red active" data-tab="red">🌟 诚信红榜</button>
+      <button class="tab-btn black" data-tab="black">⚫ 避雷黑榜</button>
+      <button class="tab-btn all" data-tab="all">📊 完整排行</button>
+    </div>
+
+    <!-- Red board header -->
+    <div id="tab-desc-red" class="tab-desc">
+      <div style="background:#fdedec;border:1px solid #f5c6cb;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;font-size:.88rem">
+        🌟 <strong>诚信之星标准：</strong>
+        渔民：供货规格准（AI扫描与岸边一致）、无死虾夹带、准时靠岸。
+        买家：付款爽快、不恶意压价、收货速度快。<br>
+        <span style="color:var(--muted)">进入红榜 = 综合信用分 ≥ 85 分</span>
+      </div>
+    </div>
+    <div id="tab-desc-black" class="tab-desc" style="display:none">
+      <div style="background:#2c3e50;color:#fff;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;font-size:.88rem">
+        ⚫ <strong>黑榜警示：</strong>
+        多次无故取消订单 · 保证金被扣除记录 · 实物与描述严重不符。<br>
+        <span style="opacity:.75">与黑榜用户交易前，建议提高保证金比例（如双倍）</span>
+      </div>
+    </div>
+    <div id="tab-desc-all" class="tab-desc" style="display:none">
+      <div style="background:#eaf4fb;border:1px solid #aed6f1;border-radius:10px;padding:.85rem 1.1rem;margin-bottom:1.25rem;font-size:.88rem">
+        📊 <strong>全员排行榜</strong> — 按综合信用分由高到低排列
+      </div>
+    </div>
+
+    <!-- Leaderboard Table -->
+    <div class="card">
+      <div class="card-body" style="padding:0;overflow-x:auto">
+        <table class="leaderboard-table" id="leaderboard-table">
+          <thead>
+            <tr>
+              <th>排名</th>
+              <th>用户</th>
+              <th>角色</th>
+              <th>信用总分</th>
+              <th>履约率 (50%)</th>
+              <th>规格准确 (30%)</th>
+              <th>评价分 (20%)</th>
+              <th>完成/总单</th>
+              <th>保证金罚扣</th>
+              <th>等级</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body">
+            <tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--muted)">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Individual Score Card -->
+  <div class="section" id="my-score-section" style="display:none">
+    <div class="section-title">📋 我的信用报告</div>
+    <div class="card">
+      <div class="card-body" id="my-score-body"></div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ── User Picker Modal ───────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>👤 查看个人信用报告</h2>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--muted);font-size:.85rem;margin-bottom:1rem">选择用户查看其信用分和详细报告</p>
+      <div id="user-picker-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="/static/js/api.js"></script>
+<script>
+let currentTab = "red";
+let allRepData  = [];
+let currentUser = null;
+
+(async () => {
+  await loadUsers();
+  await loadLeaderboard("red");
+})();
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentTab = btn.dataset.tab;
+    document.querySelectorAll(".tab-desc").forEach(d => d.style.display = "none");
+    document.getElementById(`tab-desc-${currentTab}`).style.display = "";
+    await loadLeaderboard(currentTab);
+  });
+});
+
+// ── Load leaderboard ──────────────────────────────────────────────────────────
+async function loadLeaderboard(tab) {
+  const tbody = document.getElementById("leaderboard-body");
+  tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--muted)">加载中...</td></tr>`;
+  try {
+    let entries;
+    if (tab === "red")   entries = await api.getLeaderboardRed(30);
+    else if (tab === "black") entries = await api.getLeaderboardBlack(30);
+    else entries = await api.getLeaderboardAll(50);
+
+    allRepData = entries;
+    updateStats(entries);
+    renderTable(entries);
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--danger)">加载失败：${e.message}</td></tr>`;
+  }
+}
+
+function renderTable(entries) {
+  const tbody = document.getElementById("leaderboard-body");
+  if (!entries.length) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:3rem;color:var(--muted)">
+      <div style="font-size:2rem;margin-bottom:.5rem">${currentTab === "black" ? "✅" : "🌊"}</div>
+      <div>${currentTab === "black" ? "目前无黑榜用户，平台交易诚信！" : "暂无数据"}</div>
+    </td></tr>`;
+    return;
+  }
+  tbody.innerHTML = entries.map(entry => {
+    const r = entry.reputation;
+    const u = entry.user;
+    const tierLabel = {
+      RED_STAR:    "🌟 诚信之星",
+      NORMAL:      "✅ 正常",
+      WARNING:     "⚠️ 观察期",
+      BLACKLISTED: "⚫ 黑榜",
+    }[r.tier] || r.tier;
+    const tierClass = `tier-${r.tier}`;
+    const scoreClass = r.tier.toLowerCase().replace("_", "-");
+
+    const rankIcon = entry.rank === 1 ? "🥇" : entry.rank === 2 ? "🥈" : entry.rank === 3 ? "🥉" : `#${entry.rank}`;
+
+    return `<tr>
+      <td style="font-weight:700;font-size:1.05rem">${rankIcon}</td>
+      <td>
+        <div style="font-weight:600">${u.avatar_emoji} ${u.display_name}</div>
+        <div style="font-size:.75rem;color:var(--muted)">@${u.username}</div>
+      </td>
+      <td>${u.role === "buyer" ? "🛒 买家" : "🎣 渔民"}</td>
+      <td>
+        <div class="score-bar">
+          <div class="bar"><div class="fill ${scoreClass}" style="width:${r.total_score}%"></div></div>
+          <strong style="min-width:38px">${r.total_score.toFixed(1)}</strong>
+        </div>
+      </td>
+      <td>${r.completion_rate.toFixed(1)}%</td>
+      <td>${r.quality_accuracy.toFixed(1)}%</td>
+      <td>${r.review_score.toFixed(1)}%</td>
+      <td>${r.completed_orders} / ${r.total_orders}</td>
+      <td style="color:${r.escrow_penalties > 0 ? 'var(--danger)' : 'var(--muted)'}">
+        ${r.escrow_penalties > 0 ? `⚠️ ${r.escrow_penalties}次` : "—"}
+      </td>
+      <td><span class="tier-badge ${tierClass}">${tierLabel}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+function updateStats(entries) {
+  const red   = entries.filter(e => e.reputation.tier === "RED_STAR").length;
+  const black = entries.filter(e => e.reputation.tier === "BLACKLISTED").length;
+  const avg   = entries.length
+    ? (entries.reduce((s, e) => s + e.reputation.total_score, 0) / entries.length).toFixed(1)
+    : "—";
+  document.getElementById("stat-red-stars").textContent   = red;
+  document.getElementById("stat-blacklisted").textContent = black;
+  document.getElementById("stat-avg-score").textContent   = avg;
+}
+
+// ── Users / Personal score ────────────────────────────────────────────────────
+async function loadUsers() {
+  try {
+    store.users = await api.getUsers();
+    renderUserPicker();
+  } catch(e) { console.error(e); }
+}
+
+function renderUserPicker() {
+  const list = document.getElementById("user-picker-list");
+  list.innerHTML = store.users.map(u => `
+    <div class="bid-item" style="cursor:pointer" onclick="selectUser(${u.id})">
+      <div>
+        <div style="font-weight:700">${u.avatar_emoji} ${u.display_name}</div>
+        <div class="text-muted text-sm">${u.role === 'buyer' ? '🛒 买家' : '🎣 渔民'}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function selectUser(userId) {
+  currentUser = store.users.find(u => u.id === userId);
+  closeModal("user-modal");
+  if (!currentUser) return;
+  document.getElementById("current-user-avatar").textContent = currentUser.avatar_emoji;
+  document.getElementById("current-user-name").textContent = currentUser.display_name;
+
+  try {
+    const rep = await api.getReputation(currentUser.id);
+    renderMyScore(currentUser, rep);
+    document.getElementById("my-score-section").style.display = "";
+  } catch(e) {
+    showToast("获取信用分失败: " + e.message, "error");
+  }
+}
+
+function renderMyScore(user, rep) {
+  const tierLabel = {
+    RED_STAR:    "🌟 诚信之星",
+    NORMAL:      "✅ 正常信用",
+    WARNING:     "⚠️ 观察期",
+    BLACKLISTED: "⚫ 黑榜",
+  }[rep.tier];
+  const tierColor = {
+    RED_STAR:    "var(--red-star)",
+    NORMAL:      "var(--green)",
+    WARNING:     "var(--warning)",
+    BLACKLISTED: "var(--black-list)",
+  }[rep.tier];
+
+  document.getElementById("my-score-body").innerHTML = `
+    <div style="display:flex;align-items:center;gap:1.25rem;margin-bottom:1.5rem;flex-wrap:wrap">
+      <div style="font-size:3.5rem">${user.avatar_emoji}</div>
+      <div>
+        <div style="font-size:1.3rem;font-weight:800">${user.display_name}</div>
+        <div style="color:var(--muted);font-size:.88rem">@${user.username} · ${user.role === "buyer" ? "🛒 买家" : "🎣 渔民"}</div>
+        <div style="margin-top:.5rem">
+          <span class="tier-badge tier-${rep.tier}" style="font-size:.88rem">${tierLabel}</span>
+        </div>
+      </div>
+      <div style="margin-left:auto;text-align:right">
+        <div style="font-size:3rem;font-weight:900;color:${tierColor};line-height:1">${rep.total_score.toFixed(1)}</div>
+        <div style="font-size:.8rem;color:var(--muted)">综合信用分 / 100</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem">
+      ${scoreComponent("履约率", rep.completion_rate, "50%", "var(--ocean)")}
+      ${scoreComponent("规格准确度", rep.quality_accuracy, "30%", "var(--wave)")}
+      ${scoreComponent("评价分", rep.review_score, "20%", "var(--gold)")}
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;font-size:.85rem">
+      ${statPill("总接单", rep.total_orders)}
+      ${statPill("已完成", rep.completed_orders, "var(--green)")}
+      ${statPill("已取消", rep.cancelled_orders, rep.cancelled_orders > 0 ? "var(--warning)" : null)}
+      ${statPill("保证金罚扣", rep.escrow_penalties, rep.escrow_penalties > 0 ? "var(--danger)" : null)}
+    </div>
+
+    ${rep.tier === "BLACKLISTED" ? `
+    <div style="margin-top:1.25rem;background:#2c3e50;color:#fff;border-radius:10px;padding:.85rem 1.1rem;font-size:.88rem">
+      ⚫ <strong>此账户已被列入黑榜。</strong> 其他用户可能要求双倍保证金才愿意接受交易。
+    </div>` : ""}
+
+    ${rep.tier === "RED_STAR" ? `
+    <div style="margin-top:1.25rem;background:#fdedec;border:1.5px solid var(--red-star);border-radius:10px;padding:.85rem 1.1rem;font-size:.88rem">
+      🌟 <strong>诚信之星！</strong> 保持下去，平台将优先展示您的报价，买家信任度 +100%。
+    </div>` : ""}
+  `;
+}
+
+function scoreComponent(label, val, weight, color) {
+  return `
+    <div style="background:#f8fafc;border-radius:10px;padding:1rem;text-align:center">
+      <div style="font-size:1.6rem;font-weight:800;color:${color}">${val.toFixed(1)}</div>
+      <div style="font-size:.8rem;font-weight:600;margin:.2rem 0">${label}</div>
+      <div style="font-size:.72rem;color:var(--muted)">权重 ${weight}</div>
+      <div style="margin-top:.5rem;height:5px;background:var(--border);border-radius:3px;overflow:hidden">
+        <div style="width:${val}%;height:100%;background:${color};border-radius:3px"></div>
+      </div>
+    </div>`;
+}
+
+function statPill(label, val, color) {
+  return `
+    <div style="background:#f8fafc;border-radius:8px;padding:.6rem .8rem;text-align:center">
+      <div style="font-size:1.3rem;font-weight:800;${color ? `color:${color}` : ""}">${val}</div>
+      <div style="font-size:.72rem;color:var(--muted)">${label}</div>
+    </div>`;
+}
+
+document.getElementById("user-pill-btn").onclick = () => openModal("user-modal");
+</script>
+</body>
+</html>
