@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Gold Claws – Market Pulse</title>
+<style>
+  /* ── Reset & tokens ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold:       #F5C842;
+    --gold-light: #FFE47A;
+    --gold-dark:  #C9A020;
+    --bg:         #0B0F14;
+    --surface:    #141A22;
+    --surface2:   #1C2534;
+    --red:        #E8433A;
+    --green:      #30C97A;
+    --text:       #EEF2F7;
+    --muted:      #7A8EA8;
+    --border:     #243044;
+    --radius:     14px;
+    --shadow-gold: 0 0 28px rgba(245,200,66,.30);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ── Shell ── */
+  .app {
+    max-width: 420px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* ── Header bar ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px 12px;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 20;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* ── Lobster SVG badge ── */
+  .badge-icon {
+    width: 46px;
+    height: 46px;
+    filter: drop-shadow(0 0 8px rgba(245,200,66,.6));
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .brand-sub {
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .status-pill {
+    background: rgba(48,201,122,.15);
+    border: 1px solid rgba(48,201,122,.4);
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    padding: 4px 10px;
+    border-radius: 100px;
+    text-transform: uppercase;
+  }
+
+  .notif-btn {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    position: relative;
+  }
+  .notif-dot {
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 8px; height: 8px;
+    background: var(--gold);
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+  }
+
+  /* ── Scroll body ── */
+  .body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 16px 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ── Section label ── */
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Hero price card ── */
+  .hero-card {
+    background: linear-gradient(145deg, #17202E 0%, #0F1924 100%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 22px 20px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 50% at 80% 20%, rgba(245,200,66,.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-eyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+
+  .hero-title {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+
+  .hero-subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .price-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .price-main {
+    display: flex;
+    flex-direction: column;
+  }
+  .price-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .price-value {
+    font-size: 52px;
+    font-weight: 900;
+    letter-spacing: -.03em;
+    color: var(--gold);
+    line-height: 1;
+    text-shadow: var(--shadow-gold);
+  }
+  .price-unit {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--gold-dark);
+    align-self: flex-end;
+    margin-bottom: 6px;
+  }
+
+  .price-secondary {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .price-mini-item {
+    text-align: right;
+  }
+  .price-mini-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .price-mini-val {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .price-mini-val.up { color: var(--green); }
+  .price-mini-val.down { color: var(--red); }
+
+  /* Demand gap ring */
+  .demand-section {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+  }
+
+  .ring-wrap {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+  }
+  .ring-svg {
+    width: 72px; height: 72px;
+    transform: rotate(-90deg);
+  }
+  .ring-track {
+    fill: none;
+    stroke: rgba(245,200,66,.12);
+    stroke-width: 7;
+  }
+  .ring-fill {
+    fill: none;
+    stroke: url(#goldGrad);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 188;
+    stroke-dashoffset: 38; /* 80% filled */
+    filter: drop-shadow(0 0 4px rgba(245,200,66,.5));
+    animation: ringIn 1.2s cubic-bezier(.4,0,.2,1) both;
+  }
+  @keyframes ringIn {
+    from { stroke-dashoffset: 188; }
+    to   { stroke-dashoffset: 38; }
+  }
+  .ring-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ring-pct {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .ring-sub {
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--gold-dark);
+  }
+
+  .demand-info { flex: 1; }
+  .demand-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .demand-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+  .demand-bar-wrap { height: 5px; background: rgba(255,255,255,.08); border-radius: 100px; overflow: hidden; }
+  .demand-bar-fill {
+    height: 100%;
+    width: 80%;
+    background: linear-gradient(90deg, var(--gold-dark), var(--gold-light));
+    border-radius: 100px;
+    animation: barIn .9s .3s cubic-bezier(.4,0,.2,1) both;
+  }
+  @keyframes barIn {
+    from { width: 0; }
+    to   { width: 80%; }
+  }
+
+  /* ── Wave ticker ── */
+  .ticker-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .ticker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ticker-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ticker-live {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--green);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .ticker-live-dot {
+    width: 6px; height: 6px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: .4; transform: scale(.7); }
+  }
+
+  .ticker-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .ticker-cell {
+    padding: 12px 14px;
+    border-right: 1px solid var(--border);
+  }
+  .ticker-cell:last-child { border-right: none; }
+  .ticker-cell-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .ticker-cell-val {
+    font-size: 17px;
+    font-weight: 800;
+  }
+  .ticker-cell-sub {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  /* ── High Liners board ── */
+  .hl-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .hl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px 14px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg, rgba(245,200,66,.06) 0%, transparent 100%);
+  }
+  .hl-title-wrap { display: flex; align-items: center; gap: 10px; }
+  .trophy-icon {
+    width: 28px; height: 28px;
+    background: var(--gold);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+  .hl-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .hl-subtitle {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+  .hl-see-all {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--gold);
+    text-decoration: none;
+    padding: 4px 10px;
+    border: 1px solid rgba(245,200,66,.3);
+    border-radius: 100px;
+    cursor: pointer;
+    background: rgba(245,200,66,.06);
+  }
+
+  /* Buyer row */
+  .buyer-row {
+    display: flex;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    transition: background .15s;
+    cursor: pointer;
+  }
+  .buyer-row:last-child { border-bottom: none; }
+  .buyer-row:hover { background: rgba(255,255,255,.03); }
+
+  .buyer-rank {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--gold);
+    width: 22px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .buyer-rank.silver { color: #9EB2CC; }
+  .buyer-rank.bronze { color: #C87941; }
+
+  .buyer-avatar {
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+    border: 1.5px solid var(--border);
+  }
+
+  .buyer-info { flex: 1; min-width: 0; }
+  .buyer-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .buyer-region {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .buyer-right { text-align: right; flex-shrink: 0; }
+  .stars {
+    font-size: 12px;
+    color: var(--gold);
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+  }
+  .buyer-score {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .buyer-vol {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  /* Tags on buyer */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-top: 4px;
+  }
+  .tag-gold { background: rgba(245,200,66,.12); color: var(--gold); border: 1px solid rgba(245,200,66,.25); }
+  .tag-green { background: rgba(48,201,122,.10); color: var(--green); border: 1px solid rgba(48,201,122,.2); }
+  .tag-blue  { background: rgba(100,160,255,.10); color: #64A0FF; border: 1px solid rgba(100,160,255,.2); }
+
+  /* ── CTA button ── */
+  .cta-wrap {
+    position: fixed;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 420px;
+    padding: 16px 16px 28px;
+    background: linear-gradient(to top, var(--bg) 70%, transparent);
+    z-index: 30;
+  }
+
+  .cta-btn {
+    width: 100%;
+    height: 64px;
+    background: linear-gradient(135deg, #C9A020 0%, #F5C842 45%, #FFE47A 100%);
+    border: none;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    cursor: pointer;
+    box-shadow: 0 4px 32px rgba(245,200,66,.40), 0 0 0 1px rgba(245,200,66,.2);
+    transition: transform .12s, box-shadow .12s;
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-btn:active {
+    transform: scale(.97);
+    box-shadow: 0 2px 16px rgba(245,200,66,.3);
+  }
+  .cta-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent);
+    animation: shimmer 2.4s ease-in-out 1.5s infinite;
+  }
+  @keyframes shimmer {
+    from { left: -100%; }
+    to   { left: 160%; }
+  }
+
+  .cta-anchor-icon { font-size: 22px; }
+  .cta-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cta-label {
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #0B0F14;
+    line-height: 1;
+  }
+  .cta-sublabel {
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(0,0,0,.5);
+    letter-spacing: .06em;
+    margin-top: 2px;
+  }
+
+  /* ── Ocean wave bg ── */
+  .ocean-bg {
+    position: fixed;
+    bottom: 80px; left: 0; right: 0;
+    height: 120px;
+    pointer-events: none;
+    opacity: .06;
+    z-index: 0;
+  }
+
+  /* scroll bar styling */
+  .body::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body>
+
+<!-- Ambient ocean SVG -->
+<svg class="ocean-bg" viewBox="0 0 420 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="waveGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5C842"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </linearGradient>
+  </defs>
+  <path d="M0,60 C70,20 140,90 210,50 C280,10 350,80 420,40 L420,120 L0,120 Z" fill="url(#waveGrad)">
+    <animate attributeName="d" dur="6s" repeatCount="indefinite"
+      values="M0,60 C70,20 140,90 210,50 C280,10 350,80 420,40 L420,120 L0,120 Z;
+              M0,40 C70,80 140,20 210,60 C280,100 350,30 420,70 L420,120 L0,120 Z;
+              M0,60 C70,20 140,90 210,50 C280,10 350,80 420,40 L420,120 L0,120 Z"/>
+  </path>
+</svg>
+
+<div class="app">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="header-badge">
+      <!-- Gold Claws Lobster Badge SVG -->
+      <svg class="badge-icon" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="shieldGrad" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#FFE47A"/>
+            <stop offset="55%" stop-color="#F5C842"/>
+            <stop offset="100%" stop-color="#8A6010"/>
+          </radialGradient>
+          <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFE47A"/>
+            <stop offset="100%" stop-color="#C9A020"/>
+          </linearGradient>
+        </defs>
+        <!-- Shield -->
+        <path d="M40,4 L70,16 L70,50 C70,64 55,74 40,78 C25,74 10,64 10,50 L10,16 Z" fill="url(#shieldGrad)" stroke="#8A6010" stroke-width="1.5"/>
+        <!-- Lobster body -->
+        <ellipse cx="40" cy="46" rx="12" ry="14" fill="url(#bodyGrad)"/>
+        <!-- Head -->
+        <ellipse cx="40" cy="33" rx="9" ry="8" fill="url(#bodyGrad)"/>
+        <!-- Antennae -->
+        <line x1="36" y1="27" x2="24" y2="16" stroke="#8A6010" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="44" y1="27" x2="56" y2="16" stroke="#8A6010" stroke-width="1.5" stroke-linecap="round"/>
+        <!-- Eyes -->
+        <circle cx="36" cy="31" r="2" fill="#0B0F14"/>
+        <circle cx="44" cy="31" r="2" fill="#0B0F14"/>
+        <!-- Left big claw -->
+        <path d="M30,38 C18,32 12,24 16,20 C20,16 26,22 28,28 C30,22 26,14 32,14 C36,14 36,22 34,30 Z" fill="url(#bodyGrad)" stroke="#8A6010" stroke-width="1"/>
+        <!-- Right big claw -->
+        <path d="M50,38 C62,32 68,24 64,20 C60,16 54,22 52,28 C50,22 54,14 48,14 C44,14 44,22 46,30 Z" fill="url(#bodyGrad)" stroke="#8A6010" stroke-width="1"/>
+        <!-- Tail fan -->
+        <path d="M34,58 C30,64 26,68 28,72 C30,74 34,70 36,66" fill="url(#bodyGrad)" stroke="#8A6010" stroke-width="1"/>
+        <path d="M46,58 C50,64 54,68 52,72 C50,74 46,70 44,66" fill="url(#bodyGrad)" stroke="#8A6010" stroke-width="1"/>
+        <path d="M40,60 L40,74" stroke="#8A6010" stroke-width="2" stroke-linecap="round"/>
+        <!-- Walking legs (3 per side) -->
+        <line x1="33" y1="44" x2="22" y2="50" stroke="#8A6010" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="33" y1="48" x2="22" y2="56" stroke="#8A6010" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="34" y1="52" x2="23" y2="60" stroke="#8A6010" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="47" y1="44" x2="58" y2="50" stroke="#8A6010" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="47" y1="48" x2="58" y2="56" stroke="#8A6010" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="46" y1="52" x2="57" y2="60" stroke="#8A6010" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="brand-name">Gold Claws</div>
+        <div class="brand-sub">Haul-to-Market Platform</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-pill">● LIVE</div>
+      <div class="notif-btn">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24">
+          <path d="M12 2C8.13 2 5 5.13 5 9v7l-2 2v1h18v-1l-2-2V9c0-3.87-3.13-7-7-7zm0 20c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2z" fill="#7A8EA8"/>
+        </svg>
+        <span class="notif-dot"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Scrollable body ── -->
+  <div class="body">
+
+    <!-- Hero card -->
+    <div class="hero-card">
+      <div class="hero-eyebrow">⚡ Market Pulse — Today</div>
+      <div class="hero-title">Today's Market<br>Snapshot</div>
+      <div class="hero-subtitle">Halifax Wharf · Atlantic Canada · Lobster</div>
+
+      <div class="price-row">
+        <div class="price-main">
+          <div class="price-label">Peak Bid</div>
+          <div style="display:flex;align-items:flex-end;gap:4px">
+            <span class="price-value">$14.80</span>
+            <span class="price-unit">/lb</span>
+          </div>
+        </div>
+        <div class="price-secondary">
+          <div class="price-mini-item">
+            <div class="price-mini-label">Floor</div>
+            <div class="price-mini-val">$12.40</div>
+          </div>
+          <div class="price-mini-item">
+            <div class="price-mini-label">24h Δ</div>
+            <div class="price-mini-val up">+$1.20</div>
+          </div>
+          <div class="price-mini-item">
+            <div class="price-mini-label">7d Δ</div>
+            <div class="price-mini-val down">–$0.35</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Demand gap ring -->
+      <div class="demand-section">
+        <div class="ring-wrap">
+          <svg class="ring-svg" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#C9A020"/>
+                <stop offset="100%" stop-color="#FFE47A"/>
+              </linearGradient>
+            </defs>
+            <circle class="ring-track" cx="36" cy="36" r="30"/>
+            <circle class="ring-fill" cx="36" cy="36" r="30"/>
+          </svg>
+          <div class="ring-text">
+            <span class="ring-pct">80%</span>
+            <span class="ring-sub">Hungry</span>
+          </div>
+        </div>
+        <div class="demand-info">
+          <div class="demand-title">Demand Gap</div>
+          <div class="demand-desc">Market is 80% undersupplied. Buyers are competing hard — you're in the driver's seat.</div>
+          <div class="demand-bar-wrap"><div class="demand-bar-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live ticker -->
+    <div class="section-label">Live Conditions</div>
+    <div class="ticker-wrap">
+      <div class="ticker-header">
+        <span class="ticker-title">Dock Indicators</span>
+        <span class="ticker-live"><span class="ticker-live-dot"></span>Real-time</span>
+      </div>
+      <div class="ticker-grid">
+        <div class="ticker-cell">
+          <div class="ticker-cell-label">Active Buyers</div>
+          <div class="ticker-cell-val" style="color:var(--green)">24</div>
+          <div class="ticker-cell-sub">bidding now</div>
+        </div>
+        <div class="ticker-cell">
+          <div class="ticker-cell-label">Avg. Speed</div>
+          <div class="ticker-cell-val" style="color:var(--gold)">18 min</div>
+          <div class="ticker-cell-sub">dock-to-deal</div>
+        </div>
+        <div class="ticker-cell">
+          <div class="ticker-cell-label">Quota Left</div>
+          <div class="ticker-cell-val" style="color:var(--red)">62%</div>
+          <div class="ticker-cell-sub">of region</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top High Liners board -->
+    <div class="section-label">Leaderboard</div>
+    <div class="hl-card">
+      <div class="hl-header">
+        <div class="hl-title-wrap">
+          <div class="trophy-icon">🏆</div>
+          <div>
+            <div class="hl-title">Top High Liners</div>
+            <div class="hl-subtitle">Reputation · Reliability · Volume</div>
+          </div>
+        </div>
+        <span class="hl-see-all">See All</span>
+      </div>
+
+      <!-- Buyer 1 -->
+      <div class="buyer-row">
+        <div class="buyer-rank">#1</div>
+        <div class="buyer-avatar" style="background:rgba(245,200,66,.1);font-size:20px;">🌊</div>
+        <div class="buyer-info">
+          <div class="buyer-name">Global Sea Express</div>
+          <div class="buyer-region">Halifax · Export · Since 1998</div>
+          <span class="tag tag-gold">⚡ Instant Pay</span>
+        </div>
+        <div class="buyer-right">
+          <div class="stars">★★★★★</div>
+          <div class="buyer-score">5.0</div>
+          <div class="buyer-vol">48,200 lb/mo</div>
+        </div>
+      </div>
+
+      <!-- Buyer 2 -->
+      <div class="buyer-row">
+        <div class="buyer-rank silver">#2</div>
+        <div class="buyer-avatar" style="background:rgba(158,178,204,.1);font-size:20px;">🚢</div>
+        <div class="buyer-info">
+          <div class="buyer-name">Atlantic Crown Seafood</div>
+          <div class="buyer-region">Yarmouth · Wholesale · Since 2005</div>
+          <span class="tag tag-green">✓ Contract Available</span>
+        </div>
+        <div class="buyer-right">
+          <div class="stars">★★★★★</div>
+          <div class="buyer-score">4.9</div>
+          <div class="buyer-vol">36,700 lb/mo</div>
+        </div>
+      </div>
+
+      <!-- Buyer 3 -->
+      <div class="buyer-row">
+        <div class="buyer-rank bronze">#3</div>
+        <div class="buyer-avatar" style="background:rgba(200,121,65,.1);font-size:20px;">🐚</div>
+        <div class="buyer-info">
+          <div class="buyer-name">Maritime Gold Trading</div>
+          <div class="buyer-region">Digby · Premium · Since 2011</div>
+          <span class="tag tag-blue">🔒 Verified Escrow</span>
+        </div>
+        <div class="buyer-right">
+          <div class="stars">★★★★★</div>
+          <div class="buyer-score">4.8</div>
+          <div class="buyer-vol">29,500 lb/mo</div>
+        </div>
+      </div>
+
+      <!-- Buyer 4 -->
+      <div class="buyer-row">
+        <div class="buyer-rank" style="color:var(--muted)">#4</div>
+        <div class="buyer-avatar" style="background:rgba(100,160,255,.07);font-size:20px;">🦞</div>
+        <div class="buyer-info">
+          <div class="buyer-name">Blue Harbour Exports</div>
+          <div class="buyer-region">Shelburne · Live Export · Since 2015</div>
+          <span class="tag tag-gold">⚡ Instant Pay</span>
+        </div>
+        <div class="buyer-right">
+          <div class="stars" style="color:var(--gold-dark)">★★★★☆</div>
+          <div class="buyer-score">4.7</div>
+          <div class="buyer-vol">21,800 lb/mo</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Bottom spacer for CTA -->
+    <div style="height:20px"></div>
+  </div>
+
+  <!-- ── CTA ── -->
+  <div class="cta-wrap">
+    <button class="cta-btn" onclick="this.style.transform='scale(.96)'; setTimeout(()=>this.style.transform='',180)">
+      <span class="cta-anchor-icon">⚓</span>
+      <div class="cta-text">
+        <span class="cta-label">Start Active Haul</span>
+        <span class="cta-sublabel">Post your catch · Get instant bids</span>
+      </div>
+    </button>
+  </div>
+
+</div>
+</body>
+</html>
