@@ -1,27 +1,60 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>COUNTDOWN // SYSTEM</title>
+  <meta name="theme-color" content="#000000" />
+  <meta name="description" content="Halifax Harbour Scan Countdown – optimized for outdoor use in Halifax, NS." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HFX Scan" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>HFX HARBOUR SCAN // SYSTEM</title>
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
+      /* ── standard palette (indoor / night) ── */
       --cyan:   #00f5ff;
       --green:  #39ff14;
       --red:    #ff2d55;
+      --amber:  #ffbf00;
       --dim:    rgba(0, 245, 255, 0.15);
       --glow:   0 0 8px #00f5ff, 0 0 20px #00f5ff55;
       --glow-g: 0 0 8px #39ff14, 0 0 20px #39ff1455;
+
+      --bg:          #000;
+      --text-primary: var(--cyan);
+      --border-alpha: rgba(0,245,255,.3);
+      --label-alpha:  rgba(0,245,255,.5);
+      --status-alpha: rgba(0,245,255,.4);
+    }
+
+    /* ── OUTDOOR HIGH-CONTRAST MODE ── */
+    .outdoor {
+      --cyan:   #ffffff;
+      --green:  #00ff00;
+      --red:    #ff0000;
+      --amber:  #ffcc00;
+      --dim:    rgba(255,255,255,0.2);
+      --glow:   0 0 4px #fff, 0 0 10px #fff8;
+      --glow-g: 0 0 4px #0f0, 0 0 10px #0f08;
+
+      --bg:          #0a0a0a;
+      --text-primary: #ffffff;
+      --border-alpha: rgba(255,255,255,.7);
+      --label-alpha:  rgba(255,255,255,.75);
+      --status-alpha: rgba(255,255,255,.85);
     }
 
     html, body {
       width: 100%; height: 100%;
-      background: #000;
+      background: var(--bg);
       overflow: hidden;
       font-family: 'Courier New', Courier, monospace;
-      color: var(--cyan);
+      color: var(--text-primary);
+      transition: background .3s;
     }
 
     /* ── Canvas layer ── */
@@ -45,10 +78,66 @@
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
       width: 100%; height: 100%;
-      gap: 28px;
+      gap: 22px;
     }
 
-    /* header */
+    /* ── Toolbar: outdoor toggle + location selector ── */
+    .toolbar {
+      position: fixed; top: 12px; right: 14px;
+      display: flex; align-items: center; gap: 10px;
+      z-index: 10;
+    }
+
+    .location-selector {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .location-selector label {
+      font-size: clamp(.45rem, 1.1vw, .6rem);
+      letter-spacing: .25em;
+      color: var(--label-alpha);
+      text-transform: uppercase;
+    }
+    .location-selector select {
+      background: rgba(0,0,0,.7);
+      border: 1px solid var(--border-alpha);
+      color: var(--amber);
+      font-family: inherit;
+      font-size: clamp(.5rem, 1.2vw, .65rem);
+      padding: 4px 8px;
+      cursor: pointer;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      outline: none;
+      box-shadow: 0 0 6px var(--amber);
+      appearance: none;
+    }
+    .location-selector select:focus { border-color: var(--amber); }
+    .location-selector select option {
+      background: #111;
+      color: var(--amber);
+    }
+
+    .outdoor-toggle {
+      background: transparent;
+      border: 1px solid var(--amber);
+      color: var(--amber);
+      font-family: inherit;
+      font-size: clamp(.45rem, 1vw, .6rem);
+      letter-spacing: .25em;
+      padding: 4px 10px;
+      cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 0 0 6px var(--amber);
+      transition: background .2s;
+      white-space: nowrap;
+    }
+    .outdoor-toggle:hover { background: rgba(255,191,0,.15); }
+    .outdoor-toggle.active {
+      background: rgba(255,191,0,.2);
+      box-shadow: 0 0 10px var(--amber), 0 0 20px var(--amber);
+    }
+
+    /* ── Header ── */
     .header {
       text-align: center;
       letter-spacing: .5em;
@@ -66,19 +155,35 @@
       color: rgba(57,255,20,.55);
       letter-spacing: .35em;
     }
+    .outdoor .header .subtitle { color: rgba(0,255,0,.7); }
 
-    /* grid frame */
+    /* ── Harbour location badge ── */
+    .location-badge {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 14px;
+      border: 1px solid var(--amber);
+      box-shadow: 0 0 8px var(--amber), inset 0 0 12px rgba(255,191,0,.06);
+      font-size: clamp(.5rem, 1.3vw, .7rem);
+      letter-spacing: .3em;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+    .location-badge .pin { font-style: normal; font-size: 1.1em; }
+
+    /* ── Clock frame ── */
     .clock-frame {
       position: relative;
       display: flex; gap: clamp(10px, 2.5vw, 28px);
       align-items: flex-end;
       padding: 24px 32px 20px;
-      border: 1px solid rgba(0,245,255,.3);
+      border: 1px solid var(--border-alpha);
       box-shadow: 0 0 0 1px rgba(0,245,255,.06), inset 0 0 60px rgba(0,245,255,.04);
     }
-    /* corner brackets */
-    .clock-frame::before,
-    .clock-frame::after {
+    .outdoor .clock-frame {
+      border-color: rgba(255,255,255,.7);
+      box-shadow: 0 0 0 2px rgba(255,255,255,.1), inset 0 0 40px rgba(255,255,255,.03);
+    }
+    .clock-frame::before, .clock-frame::after {
       content: '';
       position: absolute;
       width: 18px; height: 18px;
@@ -89,7 +194,7 @@
     .clock-frame::before { top: -2px; left: -2px;  border-width: 2px 0 0 2px; }
     .clock-frame::after  { bottom: -2px; right: -2px; border-width: 0 2px 2px 0; }
 
-    /* digit unit */
+    /* ── Digit unit ── */
     .unit { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 
     .digit-box {
@@ -101,11 +206,16 @@
       background: rgba(0,245,255,.04);
       overflow: hidden;
     }
+    .outdoor .digit-box {
+      border-color: rgba(255,255,255,.5);
+      background: rgba(255,255,255,.05);
+    }
     .digit-box::before {
       content: '';
       position: absolute; left: 0; right: 0; top: 50%;
       height: 1px; background: rgba(0,245,255,.15);
     }
+    .outdoor .digit-box::before { background: rgba(255,255,255,.2); }
 
     .digit {
       font-size: clamp(2.8rem, 8vw, 6rem);
@@ -123,11 +233,11 @@
     .label {
       font-size: clamp(.45rem, 1.2vw, .7rem);
       letter-spacing: .4em;
-      color: rgba(0,245,255,.5);
+      color: var(--label-alpha);
       text-transform: uppercase;
     }
 
-    /* separator colon */
+    /* ── separator colon ── */
     .sep {
       align-self: center;
       margin-bottom: 30px;
@@ -142,7 +252,7 @@
       animation: pulse-dot 1s ease-in-out infinite alternate;
     }
 
-    /* progress bar */
+    /* ── Progress bar ── */
     .progress-wrap {
       width: clamp(200px, 55vw, 560px);
       display: flex; flex-direction: column; gap: 6px;
@@ -150,14 +260,19 @@
     .progress-meta {
       display: flex; justify-content: space-between;
       font-size: clamp(.5rem, 1.2vw, .65rem);
-      color: rgba(0,245,255,.5);
+      color: var(--label-alpha);
       letter-spacing: .2em;
     }
     .progress-track {
-      height: 4px;
+      height: 6px;
       background: rgba(0,245,255,.1);
       border: 1px solid rgba(0,245,255,.2);
       position: relative; overflow: hidden;
+    }
+    .outdoor .progress-track {
+      height: 8px;
+      background: rgba(255,255,255,.12);
+      border-color: rgba(255,255,255,.4);
     }
     .progress-fill {
       height: 100%;
@@ -166,15 +281,37 @@
       transition: width .5s linear;
       position: relative;
     }
+    .outdoor .progress-fill {
+      background: linear-gradient(90deg, #ffffff, #00ff00);
+      box-shadow: 0 0 10px #fff;
+    }
     .progress-fill::after {
       content: '';
       position: absolute; right: -1px; top: -2px;
-      width: 3px; height: 8px;
+      width: 3px; height: 10px;
       background: #fff;
       box-shadow: 0 0 6px #fff;
     }
 
-    /* target date picker */
+    /* ── Currency indicator ── */
+    .currency-row {
+      display: flex; align-items: center; gap: 10px;
+      font-size: clamp(.5rem, 1.2vw, .65rem);
+      letter-spacing: .3em;
+      color: var(--label-alpha);
+      text-transform: uppercase;
+    }
+    .currency-badge {
+      padding: 2px 10px;
+      border: 1px solid var(--green);
+      color: var(--green);
+      box-shadow: var(--glow-g);
+      font-size: clamp(.55rem, 1.3vw, .72rem);
+      font-weight: 700;
+      letter-spacing: .2em;
+    }
+
+    /* ── Controls ── */
     .controls {
       display: flex; align-items: center; gap: 12px;
       flex-wrap: wrap; justify-content: center;
@@ -182,11 +319,11 @@
     .controls label {
       font-size: clamp(.5rem, 1.3vw, .7rem);
       letter-spacing: .25em;
-      color: rgba(0,245,255,.6);
+      color: var(--label-alpha);
     }
     .controls input[type="datetime-local"] {
       background: transparent;
-      border: 1px solid rgba(0,245,255,.35);
+      border: 1px solid var(--border-alpha);
       color: var(--cyan);
       font-family: inherit;
       font-size: clamp(.6rem, 1.4vw, .75rem);
@@ -196,6 +333,11 @@
       letter-spacing: .1em;
       box-shadow: var(--glow);
       color-scheme: dark;
+    }
+    .outdoor .controls input[type="datetime-local"] {
+      border-color: rgba(255,255,255,.7);
+      color: #fff;
+      box-shadow: 0 0 6px #fff8;
     }
     .controls input:focus { border-color: var(--cyan); }
     .controls button {
@@ -212,12 +354,17 @@
       transition: background .2s;
     }
     .controls button:hover { background: rgba(57,255,20,.12); }
+    .outdoor .controls button {
+      border-color: #00ff00;
+      color: #00ff00;
+      box-shadow: 0 0 8px #0f0, 0 0 18px #0f06;
+    }
 
-    /* status line */
+    /* ── Status line ── */
     .status {
       font-size: clamp(.5rem, 1.2vw, .65rem);
       letter-spacing: .35em;
-      color: rgba(0,245,255,.4);
+      color: var(--status-alpha);
       text-transform: uppercase;
       animation: blink 2s steps(1) infinite;
     }
@@ -235,10 +382,29 @@
 <canvas id="bg"></canvas>
 <div id="scanlines"></div>
 
+<!-- Toolbar: outdoor mode toggle + location selector -->
+<div class="toolbar">
+  <div class="location-selector">
+    <label>Harbour&nbsp;&#x25BA;</label>
+    <select id="location-select" aria-label="Harbour Location">
+      <option value="Sambro">Sambro</option>
+      <option value="Eastern Passage">Eastern Passage</option>
+    </select>
+  </div>
+  <button class="outdoor-toggle" id="outdoor-btn" aria-pressed="false">☀ OUTDOOR</button>
+</div>
+
 <div id="app">
   <div class="header">
-    <div class="title">// COUNTDOWN SYSTEM //</div>
-    <div class="subtitle">QUANTUM TEMPORAL UNIT &nbsp;|&nbsp; v2.0.4</div>
+    <div class="title">// HFX HARBOUR SCAN //</div>
+    <div class="subtitle">HALIFAX&nbsp;NS &nbsp;|&nbsp; ATLANTIC TIME &nbsp;|&nbsp; v2.1.0</div>
+  </div>
+
+  <!-- Harbour location badge -->
+  <div class="location-badge" id="location-badge">
+    <span class="pin">&#9906;</span>
+    <span id="location-name">Sambro</span>
+    <span>— Harbour Scan Active</span>
   </div>
 
   <div class="clock-frame">
@@ -283,6 +449,13 @@
     </div>
   </div>
 
+  <!-- CAD currency indicator -->
+  <div class="currency-row">
+    <span>Currency</span>
+    <span class="currency-badge">&#36;&nbsp;CAD</span>
+    <span>· Halifax Local Rate</span>
+  </div>
+
   <div class="controls">
     <label>TARGET &gt;</label>
     <input type="datetime-local" id="target-input" />
@@ -294,15 +467,80 @@
 
 <script>
 /* ════════════════════════════════════════════
+   SERVICE WORKER REGISTRATION
+   ════════════════════════════════════════════ */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .catch(err => console.warn('SW registration failed:', err));
+  });
+}
+
+/* ════════════════════════════════════════════
+   OUTDOOR MODE TOGGLE
+   ════════════════════════════════════════════ */
+(function () {
+  const btn  = document.getElementById('outdoor-btn');
+  const body = document.body;
+
+  const saved = localStorage.getItem('hfx-outdoor');
+  if (saved === 'true') {
+    body.classList.add('outdoor');
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+  }
+
+  btn.addEventListener('click', () => {
+    const isOutdoor = body.classList.toggle('outdoor');
+    btn.classList.toggle('active', isOutdoor);
+    btn.setAttribute('aria-pressed', String(isOutdoor));
+    localStorage.setItem('hfx-outdoor', String(isOutdoor));
+  });
+})();
+
+/* ════════════════════════════════════════════
+   HARBOUR LOCATION TAG
+   ════════════════════════════════════════════ */
+(function () {
+  const select = document.getElementById('location-select');
+  const badge  = document.getElementById('location-name');
+
+  const LOCATIONS = {
+    'Sambro':           { label: 'Sambro',           lat: 44.490, lon: -63.574 },
+    'Eastern Passage':  { label: 'Eastern Passage',  lat: 44.629, lon: -63.520 }
+  };
+
+  function applyLocation(name) {
+    const loc = LOCATIONS[name] || LOCATIONS['Sambro'];
+    badge.textContent = loc.label;
+    localStorage.setItem('hfx-location', name);
+    /* expose for external use (e.g. scan metadata injection) */
+    window.HFX_SCAN_LOCATION = { name: loc.label, lat: loc.lat, lon: loc.lon, currency: 'CAD' };
+  }
+
+  /* honour ?location= query param from PWA shortcuts */
+  const urlParam = new URLSearchParams(window.location.search).get('location');
+  const saved    = urlParam || localStorage.getItem('hfx-location');
+  if (saved && LOCATIONS[saved]) {
+    select.value = saved;
+    applyLocation(saved);
+  } else {
+    applyLocation('Sambro');
+  }
+
+  select.addEventListener('change', () => applyLocation(select.value));
+})();
+
+/* ════════════════════════════════════════════
    PARTICLE FIELD
    ════════════════════════════════════════════ */
 (function () {
   const canvas = document.getElementById('bg');
   const ctx    = canvas.getContext('2d');
 
-  const PARTICLE_COUNT = 220;
+  const PARTICLE_COUNT  = 220;
   const CONNECTION_DIST = 130;
-  const SPEED_BASE = 0.28;
+  const SPEED_BASE      = 0.28;
 
   let W, H;
   const particles = [];
@@ -318,23 +556,21 @@
     constructor() { this.reset(true); }
 
     reset(randomY = false) {
-      this.x  = rand(0, W);
-      this.y  = randomY ? rand(0, H) : rand(-20, -5);
-      this.vx = rand(-0.5, 0.5);
-      this.vy = rand(0.2, SPEED_BASE + 0.5);
-      this.r  = rand(1.2, 2.8);
+      this.x     = rand(0, W);
+      this.y     = randomY ? rand(0, H) : rand(-20, -5);
+      this.vx    = rand(-0.5, 0.5);
+      this.vy    = rand(0.2, SPEED_BASE + 0.5);
+      this.r     = rand(1.2, 2.8);
       this.alpha = rand(0.35, 0.85);
-      /* hue: mostly cyan (185-195) with rare green (120) or white (0) flickers */
       const roll = Math.random();
-      this.hue = roll < .06 ? 120 : roll < .10 ? 0 : rand(182, 198);
-      this.sat = this.hue === 0 ? 0 : 100;
-      this.lit = this.hue === 0 ? 100 : 55;
+      this.hue   = roll < .06 ? 120 : roll < .10 ? 0 : rand(182, 198);
+      this.sat   = this.hue === 0 ? 0 : 100;
+      this.lit   = this.hue === 0 ? 100 : 55;
     }
 
     update() {
       this.x += this.vx;
       this.y += this.vy;
-      /* subtle horizontal drift */
       this.vx += rand(-0.008, 0.008);
       this.vx  = Math.max(-0.6, Math.min(0.6, this.vx));
       if (this.y > H + 10) this.reset();
@@ -343,9 +579,13 @@
     }
 
     draw() {
+      /* in outdoor mode, brighter particles */
+      const outdoor = document.body.classList.contains('outdoor');
+      const alpha   = outdoor ? Math.min(1, this.alpha * 1.5) : this.alpha;
+      const lit     = outdoor ? Math.min(100, this.lit + 20) : this.lit;
       ctx.beginPath();
       ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${this.hue},${this.sat}%,${this.lit}%,${this.alpha})`;
+      ctx.fillStyle = `hsla(${this.hue},${this.sat}%,${lit}%,${alpha})`;
       ctx.fill();
     }
   }
@@ -353,27 +593,31 @@
   for (let i = 0; i < PARTICLE_COUNT; i++) particles.push(new Particle());
 
   function drawConnections() {
+    const outdoor = document.body.classList.contains('outdoor');
     for (let i = 0; i < particles.length; i++) {
       for (let j = i + 1; j < particles.length; j++) {
-        const dx = particles[i].x - particles[j].x;
-        const dy = particles[i].y - particles[j].y;
+        const dx   = particles[i].x - particles[j].x;
+        const dy   = particles[i].y - particles[j].y;
         const dist = Math.sqrt(dx*dx + dy*dy);
         if (dist < CONNECTION_DIST) {
-          const alpha = (1 - dist / CONNECTION_DIST) * 0.18;
+          const base  = outdoor ? 0.35 : 0.18;
+          const alpha = (1 - dist / CONNECTION_DIST) * base;
           ctx.beginPath();
           ctx.moveTo(particles[i].x, particles[i].y);
           ctx.lineTo(particles[j].x, particles[j].y);
-          ctx.strokeStyle = `rgba(0,245,255,${alpha})`;
-          ctx.lineWidth = 0.6;
+          ctx.strokeStyle = outdoor
+            ? `rgba(255,255,255,${alpha})`
+            : `rgba(0,245,255,${alpha})`;
+          ctx.lineWidth = outdoor ? 0.9 : 0.6;
           ctx.stroke();
         }
       }
     }
   }
 
-  /* grid lines */
   function drawGrid() {
-    ctx.strokeStyle = 'rgba(0,245,255,0.04)';
+    const outdoor = document.body.classList.contains('outdoor');
+    ctx.strokeStyle = outdoor ? 'rgba(255,255,255,0.07)' : 'rgba(0,245,255,0.04)';
     ctx.lineWidth = 1;
     const step = 60;
     for (let x = 0; x < W; x += step) {
@@ -399,7 +643,7 @@
 
 
 /* ════════════════════════════════════════════
-   COUNTDOWN LOGIC
+   COUNTDOWN LOGIC  (Halifax / Atlantic Time)
    ════════════════════════════════════════════ */
 (function () {
   const dDays  = document.getElementById('d-days');
@@ -416,11 +660,11 @@
   const defaultTarget = new Date(Date.now() + 24 * 3600 * 1000);
   input.value = toLocalISO(defaultTarget);
 
-  let targetTs  = defaultTarget.getTime();
-  let originTs  = Date.now();
+  let targetTs = defaultTarget.getTime();
+  let originTs = Date.now();
 
   function toLocalISO(d) {
-    const pad = n => String(n).padStart(2,'0');
+    const pad = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
@@ -429,10 +673,19 @@
   function setDigit(el, val) {
     if (el.textContent !== val) {
       el.classList.remove('flip');
-      void el.offsetWidth; /* reflow to restart animation */
+      void el.offsetWidth;
       el.textContent = val;
       el.classList.add('flip');
     }
+  }
+
+  /* Format a CAD amount with locale-aware thousands separator */
+  function formatCAD(amount) {
+    return new Intl.NumberFormat('en-CA', {
+      style: 'currency',
+      currency: 'CAD',
+      minimumFractionDigits: 2
+    }).format(amount);
   }
 
   function tick() {
@@ -444,7 +697,7 @@
       setDigit(dHours, '00');
       setDigit(dMins,  '00');
       setDigit(dSecs,  '00');
-      fill.style.width = '100%';
+      fill.style.width   = '100%';
       pctLbl.textContent = '100.00%';
       status.textContent = '// TARGET REACHED — SEQUENCE COMPLETE //';
       status.classList.add('done');
@@ -464,20 +717,20 @@
     setDigit(dMins,  pad2(mins));
     setDigit(dSecs,  pad2(secs));
 
-    /* progress */
     const total   = targetTs - originTs;
     const elapsed = now - originTs;
     const pct     = total > 0 ? Math.min(100, (elapsed / total) * 100) : 0;
     fill.style.width   = pct.toFixed(2) + '%';
     pctLbl.textContent = pct.toFixed(2) + '%';
 
-    /* status line flickers with remaining info */
+    /* status line — alternates between T-minus display and CAD-formatted seconds */
     const tick1s = Math.floor(now / 1000) % 8;
     if (tick1s < 4) {
-      status.textContent = `TRACKING TARGET &nbsp;·&nbsp; T-MINUS ${pad2(days)}:${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
+      const loc = (window.HFX_SCAN_LOCATION && window.HFX_SCAN_LOCATION.name) || 'Halifax';
+      status.textContent = `${loc.toUpperCase()} SCAN &nbsp;·&nbsp; T-MINUS ${pad2(days)}:${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
     } else {
-      const remaining = (diff / 1000).toFixed(0);
-      status.textContent = `TOTAL REMAINING &nbsp;·&nbsp; ${Number(remaining).toLocaleString()} SECONDS`;
+      const remainSec = Math.floor(diff / 1000);
+      status.textContent = `REMAINING &nbsp;·&nbsp; ${Number(remainSec).toLocaleString('en-CA')} SEC &nbsp;·&nbsp; ${formatCAD(0)} CAD`;
     }
   }
 
@@ -491,7 +744,6 @@
     tick();
   });
 
-  /* enter key triggers set */
   input.addEventListener('keydown', e => { if (e.key === 'Enter') setBtn.click(); });
 
   tick();
