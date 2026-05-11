@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>赏金看板 · Market Demand Dashboard</title>
+  <style>
+    /* ── Variables ─────────────────────────────────────────── */
+    :root {
+      --bg:           #030b14;
+      --panel:        #071624;
+      --border:       #0e3a5c;
+      --accent-green: #00ff88;
+      --accent-orange:#ff8c00;
+      --accent-cyan:  #00d4ff;
+      --accent-red:   #ff3b5c;
+      --text-primary: #e8f4ff;
+      --text-dim:     #4a7a9b;
+      --glow-green:   0 0 8px #00ff88, 0 0 20px #00ff8866, 0 0 40px #00ff8833;
+      --glow-orange:  0 0 8px #ff8c00, 0 0 20px #ff8c0066, 0 0 40px #ff8c0033;
+      --glow-cyan:    0 0 6px #00d4ff, 0 0 16px #00d4ff55;
+      --glow-red:     0 0 6px #ff3b5c, 0 0 16px #ff3b5c55;
+      --font-mono:    'Courier New', 'Consolas', monospace;
+      --font-main:    'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    }
+
+    /* ── Reset ──────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow-x: hidden; }
+
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      position: relative;
+    }
+
+    /* ── Canvas background ──────────────────────────────────── */
+    #bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.35;
+    }
+
+    /* ── Scanlines overlay ──────────────────────────────────── */
+    #scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0,0,0,0.18) 3px,
+        rgba(0,0,0,0.18) 4px
+      );
+    }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    #app {
+      position: relative;
+      z-index: 2;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header-left { display: flex; flex-direction: column; gap: 4px; }
+
+    .header-title {
+      font-family: var(--font-mono);
+      font-size: clamp(1.4rem, 3.5vw, 2rem);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--accent-cyan);
+      text-shadow: var(--glow-cyan);
+    }
+
+    .header-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .header-right { display: flex; align-items: center; gap: 14px; }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent-green);
+      letter-spacing: 0.15em;
+      text-shadow: var(--glow-green);
+      border: 1px solid var(--accent-green);
+      padding: 4px 10px;
+      border-radius: 3px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: var(--glow-green);
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    #clock {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+    }
+
+    /* ── Hero: Total Demand ─────────────────────────────────── */
+    .hero {
+      background: linear-gradient(135deg, #071e36 0%, #0a2a40 60%, #071e36 100%);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent-orange);
+      border-radius: 8px;
+      padding: 32px 36px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(ellipse at 30% 50%, rgba(255,140,0,0.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .hero-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent-orange);
+      margin-bottom: 10px;
+      text-shadow: var(--glow-orange);
+    }
+
+    .hero-demand {
+      font-family: var(--font-mono);
+      font-size: clamp(3rem, 8vw, 5.5rem);
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      line-height: 1;
+      color: var(--accent-orange);
+      text-shadow: var(--glow-orange);
+      transition: color 0.3s, text-shadow 0.3s;
+    }
+
+    .hero-demand.updated {
+      color: #fff;
+      text-shadow: 0 0 10px #fff, 0 0 30px var(--accent-orange);
+    }
+
+    .hero-unit {
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      margin-top: 6px;
+    }
+
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 220px;
+    }
+
+    .hero-meta-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .hero-meta-label {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+    }
+
+    .hero-meta-value {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      color: var(--accent-green);
+      text-shadow: var(--glow-green);
+      font-weight: 700;
+    }
+
+    /* ── Grid of stat cards ─────────────────────────────────── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 22px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .card:hover {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 16px rgba(0,212,255,0.12);
+    }
+
+    .card::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px;
+      height: 100%;
+      border-radius: 8px 0 0 8px;
+    }
+
+    .card.green::after  { background: var(--accent-green); box-shadow: var(--glow-green); }
+    .card.orange::after { background: var(--accent-orange); box-shadow: var(--glow-orange); }
+    .card.cyan::after   { background: var(--accent-cyan); box-shadow: var(--glow-cyan); }
+    .card.red::after    { background: var(--accent-red); box-shadow: var(--glow-red); }
+
+    .card-icon {
+      font-size: 1.4rem;
+      margin-bottom: 10px;
+      line-height: 1;
+    }
+
+    .card-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    .card-value {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+
+    .card.green  .card-value { color: var(--accent-green);  text-shadow: var(--glow-green);  }
+    .card.orange .card-value { color: var(--accent-orange); text-shadow: var(--glow-orange); }
+    .card.cyan   .card-value { color: var(--accent-cyan);   text-shadow: var(--glow-cyan);   }
+    .card.red    .card-value { color: var(--accent-red);    text-shadow: var(--glow-red);    }
+
+    .card-sub {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Urgent Buyers panel ────────────────────────────────── */
+    .buyers-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--accent-red);
+      border-radius: 8px;
+      padding: 22px 24px;
+      margin-bottom: 24px;
+    }
+
+    .buyers-panel-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .buyers-panel-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent-red);
+      text-shadow: var(--glow-red);
+    }
+
+    .urgent-count {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      background: rgba(255,59,92,0.15);
+      color: var(--accent-red);
+      border: 1px solid rgba(255,59,92,0.4);
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    .buyers-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .buyer-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,59,92,0.08);
+      border: 1px solid rgba(255,59,92,0.3);
+      border-radius: 4px;
+      padding: 10px 16px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      position: relative;
+      overflow: hidden;
+      animation: chip-enter 0.5s ease-out backwards;
+    }
+
+    .buyer-chip::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,59,92,0.08), transparent);
+      animation: shimmer 3s infinite;
+    }
+
+    @keyframes shimmer {
+      0%   { left: -100%; }
+      50%, 100% { left: 100%; }
+    }
+
+    @keyframes chip-enter {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .buyer-status {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent-red);
+      box-shadow: var(--glow-red);
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    .buyer-demand {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      margin-left: 4px;
+    }
+
+    /* ── Personal Stat bar ──────────────────────────────────── */
+    .personal-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-green);
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .personal-icon {
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    .personal-content { flex: 1; min-width: 200px; }
+
+    .personal-label {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .personal-message {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      color: var(--accent-green);
+      text-shadow: var(--glow-green);
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(0,255,136,0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(0,255,136,0.2);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00cc6a, var(--accent-green));
+      box-shadow: var(--glow-green);
+      border-radius: 4px;
+      transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+    }
+
+    /* ── Market Feed ticker ─────────────────────────────────── */
+    .ticker-wrap {
+      background: rgba(0,212,255,0.04);
+      border: 1px solid rgba(0,212,255,0.15);
+      border-radius: 6px;
+      padding: 10px 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .ticker-label {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      color: var(--accent-cyan);
+      background: var(--panel);
+      border-right: 1px solid rgba(0,212,255,0.2);
+      z-index: 1;
+      white-space: nowrap;
+    }
+
+    .ticker-track {
+      display: flex;
+      align-items: center;
+      padding: 0 16px 0 130px;
+      overflow: hidden;
+    }
+
+    .ticker-inner {
+      display: flex;
+      gap: 40px;
+      white-space: nowrap;
+      animation: scroll-left 28s linear infinite;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    @keyframes scroll-left {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .ticker-item { color: var(--text-primary); }
+    .ticker-item .up   { color: var(--accent-green); }
+    .ticker-item .down { color: var(--accent-red); }
+    .ticker-sep { color: var(--border); }
+
+    /* ── Footer ─────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      margin-top: 36px;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      font-family: var(--font-mono);
+    }
+
+    footer a { color: var(--text-dim); text-decoration: none; }
+
+    /* ── Refresh animation ──────────────────────────────────── */
+    @keyframes flash-in {
+      0%   { opacity: 0.3; }
+      50%  { opacity: 1; }
+      100% { opacity: 1; }
+    }
+
+    .refreshing { animation: flash-in 0.5s ease-out; }
+
+    /* ── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .hero { padding: 22px 20px; }
+      .hero-demand { font-size: 3rem; }
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Particle background -->
+<canvas id="bg"></canvas>
+<!-- CRT scanlines -->
+<div id="scanlines"></div>
+
+<div id="app">
+
+  <!-- ── HEADER ───────────────────────────────────────────── -->
+  <header>
+    <div class="header-left">
+      <div class="header-title">⚓ 赏金看板</div>
+      <div class="header-subtitle">Market Demand Dashboard · Real-Time Feed</div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        LIVE
+      </div>
+      <div id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- ── HERO: Total Demand ────────────────────────────────── -->
+  <div class="hero">
+    <div>
+      <div class="hero-label">▶ Today's Total Demand · 当日总需求</div>
+      <div class="hero-demand" id="totalDemand">12,500</div>
+      <div class="hero-unit">lbs · 磅</div>
+    </div>
+    <div class="hero-right">
+      <div class="hero-meta-row">
+        <span class="hero-meta-label">Top Spec</span>
+        <span class="hero-meta-value" id="topSpec">Select Large</span>
+      </div>
+      <div class="hero-meta-row">
+        <span class="hero-meta-label">Max Bid</span>
+        <span class="hero-meta-value" id="maxBid">$14.80/lb</span>
+      </div>
+      <div class="hero-meta-row">
+        <span class="hero-meta-label">Active Buyers</span>
+        <span class="hero-meta-value" id="buyerCount">24</span>
+      </div>
+      <div class="hero-meta-row">
+        <span class="hero-meta-label">Last Updated</span>
+        <span class="hero-meta-value" id="lastUpdated" style="font-size:0.78rem;color:var(--text-dim)">--</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STAT CARDS ────────────────────────────────────────── -->
+  <div class="grid">
+
+    <div class="card green">
+      <div class="card-icon">🦀</div>
+      <div class="card-label">Highest Premium Spec · 最高溢价规格</div>
+      <div class="card-value" id="premiumSpec">2lb+ Hard</div>
+      <div class="card-sub" id="premiumSpecFull">2lb+ Hard Shell — Premium Grade</div>
+    </div>
+
+    <div class="card orange">
+      <div class="card-icon">💰</div>
+      <div class="card-label">Current Max Bid · 当前最高出价</div>
+      <div class="card-value" id="currentBid">$14.80</div>
+      <div class="card-sub" id="bidSpec">per lb · Select Large</div>
+    </div>
+
+    <div class="card cyan">
+      <div class="card-icon">📈</div>
+      <div class="card-label">Price vs Yesterday · 较昨日涨跌</div>
+      <div class="card-value" id="priceChange">+8.2%</div>
+      <div class="card-sub" id="priceChangeSub">Market trending up ↑</div>
+    </div>
+
+    <div class="card red">
+      <div class="card-icon">⚡</div>
+      <div class="card-label">Flash Orders · 即时订单</div>
+      <div class="card-value" id="flashOrders">7</div>
+      <div class="card-sub" id="flashOrdersSub">Orders need filling within 2h</div>
+    </div>
+
+  </div>
+
+  <!-- ── URGENT BUYERS ─────────────────────────────────────── -->
+  <div class="buyers-panel">
+    <div class="buyers-panel-header">
+      <div class="buyers-panel-title">🔥 URGENT BUYERS · 急单买家</div>
+      <div class="urgent-count" id="urgentCount">2 Active</div>
+    </div>
+    <div class="buyers-list" id="buyersList"></div>
+  </div>
+
+  <!-- ── PERSONAL STAT ─────────────────────────────────────── -->
+  <div class="personal-bar">
+    <div class="personal-icon">🎯</div>
+    <div class="personal-content">
+      <div class="personal-label">Personal Performance · 个人完成度</div>
+      <div class="personal-message" id="personalMsg">You are 5% away from your season target!</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 95%"></div>
+      </div>
+      <div class="progress-labels">
+        <span>Season Start</span>
+        <span id="progressPct">95% Complete</span>
+        <span>Season Target</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MARKET TICKER ─────────────────────────────────────── -->
+  <div class="ticker-wrap">
+    <div class="ticker-label">MARKET FEED</div>
+    <div class="ticker-track">
+      <div class="ticker-inner" id="tickerInner"></div>
+    </div>
+  </div>
+
+  <footer>
+    <p>赏金看板 v1.0 · Market Demand Dashboard · Data refreshes every 30s</p>
+    <p style="margin-top:4px; color: #1e3a50;">Powered by Real-Time Buyer API Aggregation</p>
+  </footer>
+
+</div><!-- /#app -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   CANVAS PARTICLE BACKGROUND
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('bg');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles;
+
+  const COLS = ['#00ff88', '#00d4ff', '#ff8c00', '#0e3a5c'];
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function initParticles() {
+    const count = Math.floor((W * H) / 10000);
+    particles = Array.from({ length: count }, () => ({
+      x:  Math.random() * W,
+      y:  Math.random() * H,
+      r:  Math.random() * 1.5 + 0.3,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: (Math.random() - 0.5) * 0.25,
+      c:  COLS[Math.floor(Math.random() * COLS.length)],
+      a:  Math.random() * 0.6 + 0.2,
+    }));
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+      if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.c;
+      ctx.globalAlpha = p.a;
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', () => { resize(); initParticles(); });
+  resize();
+  initParticles();
+  draw();
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   CLOCK
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+  const el = document.getElementById('clock');
+  function tick() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    el.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   MOCK REAL-TIME API LAYER
+   Simulates a buyer aggregation API response.
+   Replace fetchMarketData() with a real fetch() call in production.
+   ═══════════════════════════════════════════════════════════════ */
+const MarketAPI = (() => {
+
+  // Simulated buyer database
+  const BUYERS = [
+    { id: 'Global_Sea_Express',  name: 'Global Sea Express',  baseDemand: 3200, spec: '2lb+ Hard Shell', basePrice: 14.80 },
+    { id: 'Local_Docks_Inc',     name: 'Local Docks Inc',     baseDemand: 2800, spec: 'Select Large',    basePrice: 13.90 },
+    { id: 'BlueTide_Seafood',    name: 'BlueTide Seafood',    baseDemand: 1900, spec: 'Jumbo',           basePrice: 16.20 },
+    { id: 'HarborFresh_Co',      name: 'HarborFresh Co.',     baseDemand: 2100, spec: 'Premium No.1',    basePrice: 15.50 },
+    { id: 'OceanPrime_LLC',      name: 'OceanPrime LLC',      baseDemand: 1600, spec: 'Medium Heavy',    basePrice: 12.40 },
+    { id: 'CoastalBid_Group',    name: 'Coastal Bid Group',   baseDemand: 900,  spec: 'Select Large',    basePrice: 13.75 },
+  ];
+
+  const SPECS = [
+    { label: 'Select Large',   premium: 1.00 },
+    { label: '2lb+ Hard Shell',premium: 1.15 },
+    { label: 'Jumbo',          premium: 1.18 },
+    { label: 'Premium No.1',   premium: 1.12 },
+    { label: 'Medium Heavy',   premium: 0.88 },
+  ];
+
+  let prev = null;
+
+  function jitter(val, pct = 0.03) {
+    return val * (1 + (Math.random() - 0.5) * 2 * pct);
+  }
+
+  function fetchMarketData() {
+    /* ── In production, replace this block with a real API call: ──
+       const response = await fetch('/api/v1/market/today');
+       const data = await response.json();
+       return data;
+    ─────────────────────────────────────────────────────────────── */
+
+    const urgentBuyers = BUYERS.filter(() => Math.random() > 0.55)
+      .sort(() => Math.random() - 0.5)
+      .slice(0, Math.floor(Math.random() * 3) + 2);
+
+    const totalDemand = BUYERS.reduce((sum, b) => sum + jitter(b.baseDemand, 0.05), 0);
+
+    // find spec with highest current bid
+    const bids = BUYERS.map(b => ({
+      spec:  b.spec,
+      price: jitter(b.basePrice, 0.04),
+      buyer: b.name,
+    })).sort((a, b) => b.price - a.price);
+
+    const topBid = bids[0];
+
+    // calculate highest premium spec
+    const premiumSpec = SPECS.reduce((a, b) => (b.premium > a.premium ? b : a));
+
+    const priceDelta = (Math.random() * 12 - 2).toFixed(1); // -2% to +10%
+    const flashOrders = Math.floor(Math.random() * 8) + 3;
+    const activeBuyers = Math.floor(Math.random() * 10) + 18;
+
+    const seasonPct = 95; // personal season completion %
+
+    const result = {
+      total_demand_today: formatDemand(totalDemand),
+      top_price_spec:     topBid.spec,
+      current_max_bid:    `$${topBid.price.toFixed(2)}/lb`,
+      urgent_buyers:      urgentBuyers.map(b => b.id),
+      urgent_buyers_full: urgentBuyers,
+      personal_stat:      `You are ${100 - seasonPct}% away from your season target!`,
+      premium_spec:       premiumSpec.label,
+      premium_spec_full:  `${premiumSpec.label} — Premium Grade`,
+      price_change_pct:   `${priceDelta > 0 ? '+' : ''}${priceDelta}%`,
+      price_trend:        parseFloat(priceDelta) >= 0 ? 'up' : 'down',
+      flash_orders:       flashOrders,
+      active_buyers:      activeBuyers,
+      season_pct:         seasonPct,
+      ticker_items:       bids,
+      timestamp:          new Date(),
+    };
+
+    prev = result;
+    return Promise.resolve(result);
+  }
+
+  function formatDemand(n) {
+    return Math.round(n).toLocaleString('en-US');
+  }
+
+  return { fetchMarketData };
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   DASHBOARD RENDER
+   ═══════════════════════════════════════════════════════════════ */
+const Dashboard = (() => {
+
+  function flash(el) {
+    el.classList.remove('refreshing');
+    void el.offsetWidth; // reflow
+    el.classList.add('refreshing');
+    setTimeout(() => el.classList.remove('refreshing'), 600);
+  }
+
+  function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el && el.textContent !== text) {
+      el.textContent = text;
+      flash(el);
+    }
+  }
+
+  function buildBuyersList(buyers, fullData) {
+    const list = document.getElementById('buyersList');
+    list.innerHTML = '';
+    const count = document.getElementById('urgentCount');
+    count.textContent = `${buyers.length} Active`;
+
+    buyers.forEach((buyerId, i) => {
+      const full = fullData.find(b => b.id === buyerId);
+      const chip = document.createElement('div');
+      chip.className = 'buyer-chip';
+      chip.style.animationDelay = `${i * 0.08}s`;
+
+      const demand = full
+        ? `${Math.floor(jitterNum(full.baseDemand, 0.06)).toLocaleString()} lbs`
+        : '—';
+
+      chip.innerHTML = `
+        <span class="buyer-status"></span>
+        <span>${full ? full.name : buyerId}</span>
+        <span class="buyer-demand">${demand}</span>
+      `;
+      list.appendChild(chip);
+    });
+  }
+
+  function jitterNum(v, p) {
+    return v * (1 + (Math.random() - 0.5) * 2 * p);
+  }
+
+  function buildTicker(items) {
+    const inner = document.getElementById('tickerInner');
+    // Duplicate for seamless loop
+    const html = [...items, ...items].map(item => `
+      <span class="ticker-item">
+        ${item.spec}
+        &nbsp;
+        <span class="${parseFloat(item.price) > 14 ? 'up' : 'down'}">
+          $${item.price.toFixed(2)}/lb
+        </span>
+        &nbsp;·&nbsp;
+        ${item.buyer}
+      </span>
+      <span class="ticker-sep">▸</span>
+    `).join('');
+    inner.innerHTML = html;
+  }
+
+  function render(data) {
+    // Hero
+    const demandEl = document.getElementById('totalDemand');
+    if (demandEl.textContent !== data.total_demand_today) {
+      demandEl.textContent = data.total_demand_today;
+      demandEl.classList.add('updated');
+      setTimeout(() => demandEl.classList.remove('updated'), 600);
+    }
+
+    setText('topSpec',      data.top_price_spec);
+    setText('maxBid',       data.current_max_bid);
+    setText('buyerCount',   data.active_buyers);
+    setText('lastUpdated',  data.timestamp.toLocaleTimeString());
+
+    // Cards
+    setText('premiumSpec',     data.premium_spec.split(' ').slice(0,2).join('+'));
+    setText('premiumSpecFull', data.premium_spec_full);
+    setText('currentBid',      `$${data.current_max_bid.replace('/lb','').replace('$','')}`);
+    setText('bidSpec',         `per lb · ${data.top_price_spec}`);
+    setText('priceChange',     data.price_change_pct);
+    setText('priceChangeSub',  `Market trending ${data.price_trend} ${data.price_trend === 'up' ? '↑' : '↓'}`);
+    setText('flashOrders',     data.flash_orders);
+    setText('flashOrdersSub',  `${data.flash_orders} order${data.flash_orders > 1 ? 's' : ''} need filling within 2h`);
+
+    // Buyers
+    buildBuyersList(data.urgent_buyers, data.urgent_buyers_full);
+
+    // Personal stat
+    setText('personalMsg', data.personal_stat);
+    const fill = document.getElementById('progressFill');
+    fill.style.width = `${data.season_pct}%`;
+    setText('progressPct', `${data.season_pct}% Complete`);
+
+    // Ticker
+    buildTicker(data.ticker_items);
+  }
+
+  return { render };
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   MAIN — initial load + auto-refresh
+   ═══════════════════════════════════════════════════════════════ */
+async function refresh() {
+  try {
+    const data = await MarketAPI.fetchMarketData();
+    Dashboard.render(data);
+  } catch (err) {
+    console.error('[赏金看板] API error:', err);
+  }
+}
+
+// Initial load
+refresh();
+
+// Auto-refresh every 30 seconds (match real API polling interval)
+setInterval(refresh, 30_000);
+</script>
+</body>
+</html>
