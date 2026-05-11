@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nova Scotia Lobster Grader</title>
+  <style>
+    :root {
+      --bg: #0a0f1e;
+      --surface: #111827;
+      --surface2: #1a2336;
+      --border: #1e3a5f;
+      --accent: #0ea5e9;
+      --accent2: #38bdf8;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #10b981;
+      --text: #e2e8f0;
+      --text-muted: #64748b;
+      --select-color: #3b82f6;
+      --chix-color: #a855f7;
+      --cull-color: #f97316;
+      --radius: 12px;
+      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+      padding-top: 12px;
+    }
+
+    header h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-top: 4px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* API Key section */
+    .api-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+
+    .api-section label {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .api-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .api-row input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .api-row input:focus {
+      border-color: var(--accent);
+    }
+
+    .api-row input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-save {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn-save:hover { opacity: 0.85; }
+    .btn-save:active { transform: scale(0.97); }
+
+    .api-status {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .api-status .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .api-status.ready .dot { background: var(--success); }
+    .api-status.ready span { color: var(--success); }
+
+    /* Camera section */
+    .camera-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .camera-header {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .camera-header span {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--danger);
+    }
+
+    .live-badge .pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+
+    .live-badge.hidden { visibility: hidden; }
+
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      background: #000;
+      aspect-ratio: 4/3;
+    }
+
+    video, canvas#snapshot {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    canvas#snapshot { display: none; }
+
+    .video-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--text-muted);
+    }
+
+    .video-placeholder svg { width: 56px; height: 56px; opacity: 0.4; }
+    .video-placeholder p { font-size: 0.85rem; }
+
+    .camera-controls {
+      padding: 16px 20px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-start {
+      flex: 1;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn-start:hover { opacity: 0.88; }
+    .btn-start:active { transform: scale(0.98); }
+    .btn-start:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-capture {
+      flex: 1;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn-capture:hover { opacity: 0.88; }
+    .btn-capture:active { transform: scale(0.98); }
+    .btn-capture:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Model selector */
+    .model-row {
+      padding: 0 20px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .model-row label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .model-row select {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: var(--text);
+      font-size: 0.85rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .model-row select:focus { border-color: var(--accent); }
+
+    /* Loading overlay on video */
+    .analyzing-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 10;
+    }
+
+    .analyzing-overlay.active { display: flex; }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid rgba(14,165,233,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .analyzing-overlay p {
+      color: var(--accent2);
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Summary card */
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+
+    .summary-card.visible { display: block; }
+
+    .summary-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .summary-header h2 {
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent2);
+    }
+
+    .timestamp {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .grades-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+    }
+
+    .grade-cell {
+      background: var(--surface);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .grade-icon {
+      font-size: 1.6rem;
+    }
+
+    .grade-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+
+    .grade-count {
+      font-size: 2.4rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .grade-desc {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .grade-cell.selects .grade-count { color: var(--select-color); }
+    .grade-cell.chix .grade-count { color: var(--chix-color); }
+    .grade-cell.culls .grade-count { color: var(--cull-color); }
+
+    .summary-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .total-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .total-badge span:first-child {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .total-count {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .btn-regrade {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .btn-regrade:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Captured image preview */
+    .preview-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: none;
+    }
+
+    .preview-section.visible { display: block; }
+
+    .preview-header {
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .preview-section img {
+      width: 100%;
+      display: block;
+    }
+
+    /* Error toast */
+    .error-toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120%);
+      background: #1e1215;
+      border: 1px solid var(--danger);
+      color: #fca5a5;
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-size: 0.85rem;
+      max-width: 90vw;
+      text-align: center;
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+      z-index: 100;
+    }
+
+    .error-toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Raw JSON collapsible */
+    details {
+      border-top: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+
+    details summary {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    details pre {
+      margin-top: 10px;
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.78rem;
+      color: var(--accent2);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>&#x1F99E; Nova Scotia Lobster Grader</h1>
+  <p>AI-powered catch classification</p>
+</header>
+
+<div class="container">
+
+  <!-- API Key -->
+  <div class="api-section">
+    <label>OpenAI API Key</label>
+    <div class="api-row">
+      <input type="password" id="apiKeyInput" placeholder="sk-..." autocomplete="off" />
+      <button class="btn-save" id="saveKeyBtn">Save</button>
+    </div>
+    <div class="api-status" id="apiStatus">
+      <div class="dot"></div>
+      <span>No key saved</span>
+    </div>
+  </div>
+
+  <!-- Camera -->
+  <div class="camera-section">
+    <div class="camera-header">
+      <span>Camera Feed</span>
+      <div class="live-badge hidden" id="liveBadge">
+        <div class="pulse"></div>
+        LIVE
+      </div>
+    </div>
+
+    <div class="video-wrapper">
+      <div class="video-placeholder" id="placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+          <path d="M23 7l-7 5 7 5V7z"/>
+          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+        </svg>
+        <p>Camera not started</p>
+      </div>
+      <video id="videoEl" autoplay playsinline muted></video>
+      <canvas id="snapshot"></canvas>
+      <div class="analyzing-overlay" id="analyzingOverlay">
+        <div class="spinner"></div>
+        <p>Analyzing lobsters&hellip;</p>
+      </div>
+    </div>
+
+    <div class="model-row">
+      <label>Model</label>
+      <select id="modelSelect">
+        <option value="gpt-4o">GPT-4o</option>
+        <option value="gpt-4o-mini">GPT-4o mini</option>
+        <option value="gpt-4-turbo">GPT-4 Turbo</option>
+      </select>
+    </div>
+
+    <div class="camera-controls">
+      <button class="btn-start" id="startBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 7l-7 5 7 5V7z"/>
+          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+        </svg>
+        Start Camera
+      </button>
+      <button class="btn-capture" id="captureBtn" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M20.94 11A8.994 8.994 0 1 1 12 3a8.994 8.994 0 0 1 8.94 8z"/>
+        </svg>
+        Grade Photo
+      </button>
+    </div>
+  </div>
+
+  <!-- Captured image preview -->
+  <div class="preview-section" id="previewSection">
+    <div class="preview-header">Captured Image</div>
+    <img id="previewImg" src="" alt="Captured frame" />
+  </div>
+
+  <!-- Summary card -->
+  <div class="summary-card" id="summaryCard">
+    <div class="summary-header">
+      <h2>&#x1F4CA; Grade Results</h2>
+      <span class="timestamp" id="gradeTimestamp"></span>
+    </div>
+
+    <div class="grades-grid">
+      <div class="grade-cell selects">
+        <div class="grade-icon">&#x1F535;</div>
+        <div class="grade-label">Selects</div>
+        <div class="grade-count" id="countSelects">0</div>
+        <div class="grade-desc">Large / Premium</div>
+      </div>
+      <div class="grade-cell chix">
+        <div class="grade-icon">&#x1F7E3;</div>
+        <div class="grade-label">Chix</div>
+        <div class="grade-count" id="countChix">0</div>
+        <div class="grade-desc">Small / Juvenile</div>
+      </div>
+      <div class="grade-cell culls">
+        <div class="grade-icon">&#x1F7E0;</div>
+        <div class="grade-label">Culls</div>
+        <div class="grade-count" id="countCulls">0</div>
+        <div class="grade-desc">Injured / Missing claws</div>
+      </div>
+    </div>
+
+    <div class="summary-footer">
+      <div class="total-badge">
+        <span>Total</span>
+        <span class="total-count" id="countTotal">0</span>
+      </div>
+      <button class="btn-regrade" id="regradeBtn">Regrade</button>
+    </div>
+
+    <details id="rawDetails">
+      <summary>Raw API Response</summary>
+      <pre id="rawJson"></pre>
+    </details>
+  </div>
+
+</div>
+
+<!-- Error toast -->
+<div class="error-toast" id="errorToast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'lobster_grader_api_key';
+  const SYSTEM_PROMPT = `You are a professional Nova Scotia Lobster grader. Identify and count the lobsters in this image. Categorize them into: Selects (large), Chix (small), and Culls (injured/missing claws). Return only a JSON object with counts.`;
+
+  // ── DOM refs ─────────────────────────────────────────────────────────
+  const apiKeyInput   = document.getElementById('apiKeyInput');
+  const saveKeyBtn    = document.getElementById('saveKeyBtn');
+  const apiStatus     = document.getElementById('apiStatus');
+  const videoEl       = document.getElementById('videoEl');
+  const snapshotCanvas= document.getElementById('snapshot');
+  const placeholder   = document.getElementById('placeholder');
+  const liveBadge     = document.getElementById('liveBadge');
+  const analyzingOverlay = document.getElementById('analyzingOverlay');
+  const startBtn      = document.getElementById('startBtn');
+  const captureBtn    = document.getElementById('captureBtn');
+  const modelSelect   = document.getElementById('modelSelect');
+  const previewSection= document.getElementById('previewSection');
+  const previewImg    = document.getElementById('previewImg');
+  const summaryCard   = document.getElementById('summaryCard');
+  const gradeTimestamp= document.getElementById('gradeTimestamp');
+  const countSelects  = document.getElementById('countSelects');
+  const countChix     = document.getElementById('countChix');
+  const countCulls    = document.getElementById('countCulls');
+  const countTotal    = document.getElementById('countTotal');
+  const regradeBtn    = document.getElementById('regradeBtn');
+  const rawJson       = document.getElementById('rawJson');
+  const errorToast    = document.getElementById('errorToast');
+
+  // ── State ─────────────────────────────────────────────────────────────
+  let stream = null;
+
+  // ── API key persistence ───────────────────────────────────────────────
+  function loadKey() {
+    const k = localStorage.getItem(STORAGE_KEY);
+    if (k) {
+      apiKeyInput.value = k;
+      setApiStatus(true);
+    }
+  }
+
+  function setApiStatus(ready) {
+    apiStatus.className = 'api-status' + (ready ? ' ready' : '');
+    apiStatus.querySelector('span').textContent = ready ? 'API key saved' : 'No key saved';
+  }
+
+  saveKeyBtn.addEventListener('click', () => {
+    const k = apiKeyInput.value.trim();
+    if (!k) { showError('Please enter an API key.'); return; }
+    localStorage.setItem(STORAGE_KEY, k);
+    setApiStatus(true);
+  });
+
+  // Also save on Enter
+  apiKeyInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') saveKeyBtn.click();
+  });
+
+  // ── Camera ────────────────────────────────────────────────────────────
+  startBtn.addEventListener('click', async () => {
+    if (stream) {
+      stopCamera();
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false
+      });
+      videoEl.srcObject = stream;
+      videoEl.style.display = 'block';
+      placeholder.style.display = 'none';
+      liveBadge.classList.remove('hidden');
+      startBtn.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+        </svg>
+        Stop Camera`;
+      captureBtn.disabled = false;
+    } catch (err) {
+      showError('Camera access denied: ' + err.message);
+    }
+  });
+
+  function stopCamera() {
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    videoEl.srcObject = null;
+    videoEl.style.display = 'none';
+    placeholder.style.display = 'flex';
+    liveBadge.classList.add('hidden');
+    startBtn.innerHTML = `
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M23 7l-7 5 7 5V7z"/>
+        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+      </svg>
+      Start Camera`;
+    captureBtn.disabled = true;
+  }
+
+  // ── Capture + analyze ─────────────────────────────────────────────────
+  captureBtn.addEventListener('click', captureAndAnalyze);
+
+  async function captureAndAnalyze() {
+    const apiKey = localStorage.getItem(STORAGE_KEY);
+    if (!apiKey) { showError('Please save your OpenAI API key first.'); return; }
+    if (!stream)  { showError('Start the camera first.'); return; }
+
+    // Draw frame to canvas
+    const ctx = snapshotCanvas.getContext('2d');
+    snapshotCanvas.width  = videoEl.videoWidth  || 640;
+    snapshotCanvas.height = videoEl.videoHeight || 480;
+    ctx.drawImage(videoEl, 0, 0);
+
+    // Show captured image
+    const dataUrl = snapshotCanvas.toDataURL('image/jpeg', 0.85);
+    previewImg.src = dataUrl;
+    previewSection.classList.add('visible');
+
+    // Extract base64 (strip prefix)
+    const base64Image = dataUrl.split(',')[1];
+
+    // UI: start loading
+    analyzingOverlay.classList.add('active');
+    captureBtn.disabled = true;
+    startBtn.disabled   = true;
+    summaryCard.classList.remove('visible');
+
+    try {
+      const result = await analyzeWithOpenAI(apiKey, base64Image, modelSelect.value);
+      displayResults(result);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      analyzingOverlay.classList.remove('active');
+      captureBtn.disabled = false;
+      startBtn.disabled   = false;
+    }
+  }
+
+  // ── OpenAI Vision API call ────────────────────────────────────────────
+  async function analyzeWithOpenAI(apiKey, base64Image, model) {
+    const payload = {
+      model,
+      max_tokens: 256,
+      messages: [
+        {
+          role: 'system',
+          content: SYSTEM_PROMPT
+        },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:image/jpeg;base64,${base64Image}`,
+                detail: 'high'
+              }
+            },
+            {
+              type: 'text',
+              text: 'Grade the lobsters in this image.'
+            }
+          ]
+        }
+      ]
+    };
+
+    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!resp.ok) {
+      let errMsg = `API error ${resp.status}`;
+      try {
+        const errData = await resp.json();
+        errMsg = errData.error?.message || errMsg;
+      } catch (_) {}
+      throw new Error(errMsg);
+    }
+
+    const data = await resp.json();
+    const content = data.choices?.[0]?.message?.content ?? '';
+
+    // Store raw for display
+    let parsed;
+    try {
+      // Strip possible markdown code fences
+      const cleaned = content.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+      parsed = JSON.parse(cleaned);
+    } catch (_) {
+      throw new Error('AI returned an unexpected format. Response: ' + content);
+    }
+
+    return { parsed, raw: content };
+  }
+
+  // ── Display results ───────────────────────────────────────────────────
+  function displayResults({ parsed, raw }) {
+    // Normalise keys: support various capitalisation / snake_case variants
+    const selects = findCount(parsed, ['selects', 'select', 'Selects', 'Select', 'SELECTS']) ?? 0;
+    const chix    = findCount(parsed, ['chix', 'Chix', 'CHIX', 'chickens', 'chicken', 'small']) ?? 0;
+    const culls   = findCount(parsed, ['culls', 'cull', 'Culls', 'Cull', 'CULLS', 'injured']) ?? 0;
+    const total   = selects + chix + culls;
+
+    countSelects.textContent = selects;
+    countChix.textContent    = chix;
+    countCulls.textContent   = culls;
+    countTotal.textContent   = total;
+
+    gradeTimestamp.textContent = new Date().toLocaleTimeString();
+    rawJson.textContent = JSON.stringify(parsed, null, 2);
+
+    summaryCard.classList.add('visible');
+    summaryCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function findCount(obj, keys) {
+    for (const k of keys) {
+      if (k in obj && typeof obj[k] === 'number') return obj[k];
+    }
+    // Try case-insensitive scan as fallback
+    const lower = Object.fromEntries(Object.entries(obj).map(([k, v]) => [k.toLowerCase(), v]));
+    for (const k of keys) {
+      const lk = k.toLowerCase();
+      if (lk in lower && typeof lower[lk] === 'number') return lower[lk];
+    }
+    return null;
+  }
+
+  // ── Regrade button ────────────────────────────────────────────────────
+  regradeBtn.addEventListener('click', async () => {
+    if (!previewImg.src) return;
+    const apiKey = localStorage.getItem(STORAGE_KEY);
+    if (!apiKey) { showError('Please save your OpenAI API key first.'); return; }
+
+    // Re-encode the preview image
+    const base64 = previewImg.src.split(',')[1];
+    if (!base64) return;
+
+    analyzingOverlay.classList.add('active');
+    regradeBtn.disabled = true;
+
+    try {
+      const result = await analyzeWithOpenAI(apiKey, base64, modelSelect.value);
+      displayResults(result);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      analyzingOverlay.classList.remove('active');
+      regradeBtn.disabled = false;
+    }
+  });
+
+  // ── Error toast ───────────────────────────────────────────────────────
+  let toastTimer = null;
+  function showError(msg) {
+    errorToast.textContent = msg;
+    errorToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => errorToast.classList.remove('show'), 5000);
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────
+  loadKey();
+  videoEl.style.display = 'none';
+})();
+</script>
+</body>
+</html>
