@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LobsterScan — Shore Price Intelligence</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --ocean:    #0a1628;
+      --deep:     #06101e;
+      --teal:     #00c9b1;
+      --teal-dim: rgba(0, 201, 177, 0.15);
+      --amber:    #ffb347;
+      --amber-dim:rgba(255, 179, 71, 0.15);
+      --red:      #ff4d6d;
+      --white:    #e8f4f8;
+      --muted:    rgba(232, 244, 248, 0.5);
+      --border:   rgba(0, 201, 177, 0.3);
+      --glow:     0 0 10px rgba(0,201,177,0.5), 0 0 30px rgba(0,201,177,0.2);
+      --glow-amb: 0 0 10px rgba(255,179,71,0.5), 0 0 30px rgba(255,179,71,0.2);
+      --shadow:   0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    html, body {
+      width: 100%; min-height: 100%;
+      background: var(--deep);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: var(--white);
+    }
+
+    /* ── Ocean wave background ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(0,201,177,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 80% at 80% 90%, rgba(0,100,200,0.12) 0%, transparent 60%),
+        linear-gradient(170deg, #0a1628 0%, #06101e 60%, #0d1f3c 100%);
+      pointer-events: none;
+    }
+
+    /* ── Layout ── */
+    #app {
+      position: relative; z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+    }
+    .header .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .header .logo-icon {
+      font-size: 2.4rem;
+      filter: drop-shadow(0 0 8px rgba(0,201,177,0.6));
+    }
+    .header h1 {
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--teal);
+      text-shadow: var(--glow);
+    }
+    .header p {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin-top: 6px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 28px;
+      backdrop-filter: blur(8px);
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title::before {
+      content: '';
+      display: inline-block;
+      width: 3px; height: 14px;
+      background: var(--teal);
+      border-radius: 2px;
+      box-shadow: var(--glow);
+    }
+
+    /* ── Price Database Table ── */
+    .price-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .price-chip {
+      background: var(--teal-dim);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .price-chip .grade {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--white);
+    }
+    .price-chip .price-val {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--teal);
+      text-shadow: var(--glow);
+      font-variant-numeric: tabular-nums;
+    }
+    .price-chip .price-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* ── Detection Input ── */
+    .detection-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 520px) {
+      .detection-grid { grid-template-columns: 1fr; }
+    }
+    .detect-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .detect-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+    .detect-label span {
+      color: var(--teal);
+    }
+    .count-control {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .count-btn {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--teal-dim);
+      color: var(--teal);
+      font-size: 1.4rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, box-shadow 0.2s;
+      line-height: 1;
+    }
+    .count-btn:hover {
+      background: rgba(0,201,177,0.3);
+      box-shadow: var(--glow);
+    }
+    .count-input {
+      width: 80px;
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--white);
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .count-input:focus {
+      border-color: var(--teal);
+      box-shadow: var(--glow);
+    }
+    /* Remove spinner arrows */
+    .count-input::-webkit-inner-spin-button,
+    .count-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .count-input[type=number] { -moz-appearance: textfield; }
+
+    /* ── Calculate Button ── */
+    .btn-calculate {
+      width: 100%;
+      padding: 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #00c9b1 0%, #0096a0 100%);
+      color: #06101e;
+      box-shadow: 0 4px 20px rgba(0,201,177,0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-calculate:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 28px rgba(0,201,177,0.5);
+    }
+    .btn-calculate:active {
+      transform: translateY(0);
+    }
+
+    /* ── Results Panel ── */
+    #results-card {
+      display: none;
+    }
+    #results-card.visible {
+      display: block;
+      animation: fadeSlide 0.4s ease;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .results-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .results-counts {
+      display: flex;
+      gap: 20px;
+    }
+    .count-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .count-badge .badge-num {
+      font-size: 2.4rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--teal);
+      text-shadow: var(--glow);
+      line-height: 1;
+    }
+    .count-badge .badge-lbl {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .results-total {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .total-label {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .total-value {
+      font-size: 2.8rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--amber);
+      text-shadow: var(--glow-amb);
+      line-height: 1;
+    }
+
+    .results-breakdown {
+      margin-top: 20px;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+    .breakdown-row .bl {
+      color: var(--muted);
+    }
+    .breakdown-row .bv {
+      font-weight: 600;
+      color: var(--white);
+      font-variant-numeric: tabular-nums;
+    }
+    .breakdown-total {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 2px;
+    }
+    .breakdown-total .bl {
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .breakdown-total .bv {
+      color: var(--amber);
+      font-size: 1.05rem;
+    }
+
+    /* ── Announce Button ── */
+    .btn-announce {
+      margin-top: 20px;
+      width: 100%;
+      padding: 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid rgba(255,179,71,0.4);
+      border-radius: 12px;
+      cursor: pointer;
+      background: var(--amber-dim);
+      color: var(--amber);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    .btn-announce:hover {
+      background: rgba(255,179,71,0.25);
+      box-shadow: var(--glow-amb);
+    }
+    .btn-announce:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .btn-announce .speaker-icon {
+      font-size: 1.1rem;
+    }
+
+    /* ── Speech Status ── */
+    #speech-status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 8px;
+      min-height: 1.2em;
+    }
+    #speech-status.speaking {
+      color: var(--amber);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.5; }
+    }
+
+    /* ── Market Insight Banner ── */
+    #market-insight {
+      border: 1px solid rgba(255,179,71,0.3);
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(255,179,71,0.08) 0%, rgba(255,100,50,0.06) 100%);
+      padding: 20px 24px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .insight-icon {
+      font-size: 1.8rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+      filter: drop-shadow(0 0 6px rgba(255,179,71,0.5));
+    }
+    .insight-body {}
+    .insight-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      background: rgba(255,179,71,0.15);
+      border: 1px solid rgba(255,179,71,0.4);
+      border-radius: 4px;
+      padding: 2px 8px;
+      margin-bottom: 8px;
+    }
+    .insight-text {
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--white);
+      line-height: 1.5;
+    }
+    .insight-text strong {
+      color: var(--amber);
+    }
+    .insight-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .trend-arrow {
+      color: #4caf50;
+      font-weight: 700;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      font-size: 0.72rem;
+      color: rgba(232,244,248,0.25);
+      letter-spacing: 0.08em;
+      padding-top: 12px;
+    }
+
+    /* ── Responsive tweaks ── */
+    @media (max-width: 600px) {
+      .results-summary { flex-direction: column; align-items: flex-start; }
+      .results-total   { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="logo">
+      <span class="logo-icon">🦞</span>
+      <h1>LobsterScan</h1>
+    </div>
+    <p>Shore Price Intelligence &amp; Detection Analytics</p>
+  </header>
+
+  <!-- ── Price Database ── -->
+  <div class="card">
+    <div class="card-title">Today's Shore Prices — Halifax Wharf</div>
+    <div class="price-grid" id="price-grid">
+      <!-- Populated by JS from priceDB -->
+    </div>
+  </div>
+
+  <!-- ── Detection Input ── -->
+  <div class="card">
+    <div class="card-title">Detection Input</div>
+    <div class="detection-grid">
+      <div class="detect-group">
+        <div class="detect-label">🦞 <span>Selects</span> (avg 1.5 lb each)</div>
+        <div class="count-control">
+          <button class="count-btn" onclick="adjust('selects', -1)">−</button>
+          <input class="count-input" type="number" id="inp-selects" value="0" min="0" oninput="clampInput(this)" />
+          <button class="count-btn" onclick="adjust('selects', +1)">+</button>
+        </div>
+      </div>
+      <div class="detect-group">
+        <div class="detect-label">🦀 <span>Chix</span> (avg 1.1 lb each)</div>
+        <div class="count-control">
+          <button class="count-btn" onclick="adjust('chix', -1)">−</button>
+          <input class="count-input" type="number" id="inp-chix" value="0" min="0" oninput="clampInput(this)" />
+          <button class="count-btn" onclick="adjust('chix', +1)">+</button>
+        </div>
+      </div>
+    </div>
+    <br />
+    <button class="btn-calculate" onclick="calculate()">Calculate Estimated Value</button>
+  </div>
+
+  <!-- ── Results ── -->
+  <div class="card" id="results-card">
+    <div class="card-title">Detection Results</div>
+    <div class="results-summary">
+      <div class="results-counts">
+        <div class="count-badge">
+          <div class="badge-num" id="res-selects">0</div>
+          <div class="badge-lbl">Selects</div>
+        </div>
+        <div class="count-badge">
+          <div class="badge-num" id="res-chix">0</div>
+          <div class="badge-lbl">Chix</div>
+        </div>
+      </div>
+      <div class="results-total">
+        <div class="total-label">Estimated Value</div>
+        <div class="total-value" id="res-total">$0</div>
+      </div>
+    </div>
+
+    <div class="results-breakdown">
+      <div class="breakdown-row">
+        <span class="bl">Selects: <span id="bd-selects-wt">0</span> lb × $<span id="bd-selects-price">0</span>/lb</span>
+        <span class="bv" id="bd-selects-val">$0.00</span>
+      </div>
+      <div class="breakdown-row">
+        <span class="bl">Chix: <span id="bd-chix-wt">0</span> lb × $<span id="bd-chix-price">0</span>/lb</span>
+        <span class="bv" id="bd-chix-val">$0.00</span>
+      </div>
+      <div class="breakdown-row breakdown-total">
+        <span class="bl">Total Estimated Value</span>
+        <span class="bv" id="bd-total">$0.00</span>
+      </div>
+    </div>
+
+    <button class="btn-announce" id="btn-announce" onclick="announceResult()">
+      <span class="speaker-icon">🔊</span>
+      Announce Result
+    </button>
+    <div id="speech-status"></div>
+  </div>
+
+  <!-- ── Market Insight ── -->
+  <div id="market-insight">
+    <div class="insight-icon">📈</div>
+    <div class="insight-body">
+      <div class="insight-badge">Market Insight</div>
+      <div class="insight-text" id="insight-text">
+        Today's price in <strong>Halifax</strong> is <span class="trend-arrow">▲ up 5%</span>
+        due to <strong>high export demand</strong>.
+      </div>
+      <div class="insight-sub" id="insight-sub">
+        Loading market conditions…
+      </div>
+    </div>
+  </div>
+
+  <footer>LobsterScan v1.0 &nbsp;·&nbsp; Shore Price Intelligence &nbsp;·&nbsp; Data updated daily</footer>
+
+</div>
+
+<script>
+/* ──────────────────────────────────────────────────────
+   Mock Price Database (shore prices in CAD per pound)
+   ────────────────────────────────────────────────────── */
+const priceDB = {
+  selects: {
+    label:      'Selects',
+    pricePerLb: 15.00,
+    avgWeightLb: 1.50,
+    description: 'Premium grade · 1.25 – 1.75 lb',
+    emoji: '🦞',
+  },
+  chix: {
+    label:      'Chix',
+    pricePerLb: 12.00,
+    avgWeightLb: 1.10,
+    description: 'Canners / Chix grade · <1.25 lb',
+    emoji: '🦀',
+  },
+  quarters: {
+    label:      'Quarters',
+    pricePerLb: 13.50,
+    avgWeightLb: 1.75,
+    description: 'Mid-large grade · 1.75 – 2.25 lb',
+    emoji: '🦞',
+  },
+  halves: {
+    label:      'Halves',
+    pricePerLb: 14.25,
+    avgWeightLb: 2.50,
+    description: 'Jumbo grade · 2.25+ lb',
+    emoji: '🦞',
+  },
+};
+
+/* ──────────────────────────────────────────────────────
+   Market Insight Data
+   ────────────────────────────────────────────────────── */
+const marketInsight = {
+  location:   'Halifax',
+  changeSign: '+',
+  changePct:  5,
+  reason:     'high export demand',
+  details:    'Asian export contracts have surged this week, driving shore prices to a 3-month high. Buyers are advised to lock in quantities early.',
+  date:       new Date().toLocaleDateString('en-CA', { weekday:'long', year:'numeric', month:'long', day:'numeric' }),
+};
+
+/* ──────────────────────────────────────────────────────
+   Render price database cards
+   ────────────────────────────────────────────────────── */
+function renderPrices() {
+  const grid = document.getElementById('price-grid');
+  grid.innerHTML = Object.values(priceDB).map(item => `
+    <div class="price-chip">
+      <div class="grade">${item.emoji} ${item.label}</div>
+      <div class="price-val">$${item.pricePerLb.toFixed(2)}<small style="font-size:0.65em;font-weight:500;color:var(--muted)">/lb</small></div>
+      <div class="price-meta">${item.description}</div>
+    </div>
+  `).join('');
+}
+
+/* ──────────────────────────────────────────────────────
+   Render market insight
+   ────────────────────────────────────────────────────── */
+function renderInsight() {
+  const mi = marketInsight;
+  document.getElementById('insight-text').innerHTML =
+    `Today's price in <strong>${mi.location}</strong> is ` +
+    `<span class="trend-arrow">${mi.changeSign === '+' ? '▲ up' : '▼ down'} ${mi.changePct}%</span> ` +
+    `due to <strong>${mi.reason}</strong>.`;
+  document.getElementById('insight-sub').textContent =
+    `${mi.details} — ${mi.date}`;
+}
+
+/* ──────────────────────────────────────────────────────
+   Input helpers
+   ────────────────────────────────────────────────────── */
+function adjust(grade, delta) {
+  const inp = document.getElementById(`inp-${grade}`);
+  const newVal = Math.max(0, parseInt(inp.value || 0) + delta);
+  inp.value = newVal;
+}
+
+function clampInput(el) {
+  const v = parseInt(el.value);
+  if (isNaN(v) || v < 0) el.value = 0;
+}
+
+/* ──────────────────────────────────────────────────────
+   Calculation
+   ────────────────────────────────────────────────────── */
+let lastResult = null;
+
+function calculate() {
+  const selects = Math.max(0, parseInt(document.getElementById('inp-selects').value) || 0);
+  const chix    = Math.max(0, parseInt(document.getElementById('inp-chix').value)    || 0);
+
+  const selectsWt  = selects * priceDB.selects.avgWeightLb;
+  const chixWt     = chix    * priceDB.chix.avgWeightLb;
+  const selectsVal = selectsWt * priceDB.selects.pricePerLb;
+  const chixVal    = chixWt    * priceDB.chix.pricePerLb;
+  const total      = selectsVal + chixVal;
+
+  lastResult = { selects, chix, selectsWt, chixWt, selectsVal, chixVal, total };
+
+  /* Update summary */
+  document.getElementById('res-selects').textContent = selects;
+  document.getElementById('res-chix').textContent    = chix;
+  document.getElementById('res-total').textContent   = formatDollar(total);
+
+  /* Update breakdown */
+  document.getElementById('bd-selects-wt').textContent    = selectsWt.toFixed(2);
+  document.getElementById('bd-selects-price').textContent  = priceDB.selects.pricePerLb.toFixed(2);
+  document.getElementById('bd-selects-val').textContent    = `$${selectsVal.toFixed(2)}`;
+  document.getElementById('bd-chix-wt').textContent        = chixWt.toFixed(2);
+  document.getElementById('bd-chix-price').textContent     = priceDB.chix.pricePerLb.toFixed(2);
+  document.getElementById('bd-chix-val').textContent       = `$${chixVal.toFixed(2)}`;
+  document.getElementById('bd-total').textContent          = `$${total.toFixed(2)}`;
+
+  /* Show card */
+  const card = document.getElementById('results-card');
+  card.classList.remove('visible');
+  void card.offsetWidth; /* reflow to restart animation */
+  card.classList.add('visible');
+
+  /* Reset speech status */
+  document.getElementById('speech-status').textContent = '';
+  document.getElementById('speech-status').className = '';
+}
+
+function formatDollar(v) {
+  return '$' + Math.round(v).toLocaleString('en-CA');
+}
+
+/* ──────────────────────────────────────────────────────
+   Web Speech API — Announce result
+   ────────────────────────────────────────────────────── */
+function announceResult() {
+  if (!lastResult) return;
+
+  if (!('speechSynthesis' in window)) {
+    document.getElementById('speech-status').textContent =
+      'Speech synthesis is not supported in this browser.';
+    return;
+  }
+
+  /* Cancel any ongoing speech */
+  window.speechSynthesis.cancel();
+
+  const { selects, chix, total } = lastResult;
+  const totalRounded = Math.round(total);
+
+  const utteranceText =
+    `Detected ${selects} Selects and ${chix} Chix. ` +
+    `Estimated value: ${totalRounded} dollars.`;
+
+  const utterance = new SpeechSynthesisUtterance(utteranceText);
+  utterance.lang  = 'en-CA';
+  utterance.rate  = 0.92;
+  utterance.pitch = 1.05;
+  utterance.volume = 1.0;
+
+  const btn    = document.getElementById('btn-announce');
+  const status = document.getElementById('speech-status');
+
+  btn.disabled = true;
+  status.textContent = `Speaking: "${utteranceText}"`;
+  status.className   = 'speaking';
+
+  utterance.onend = () => {
+    btn.disabled      = false;
+    status.textContent = 'Announcement complete.';
+    status.className   = '';
+  };
+
+  utterance.onerror = (e) => {
+    btn.disabled       = false;
+    status.textContent = `Speech error: ${e.error}`;
+    status.className   = '';
+  };
+
+  window.speechSynthesis.speak(utterance);
+}
+
+/* ──────────────────────────────────────────────────────
+   Init
+   ────────────────────────────────────────────────────── */
+renderPrices();
+renderInsight();
+</script>
+</body>
+</html>
