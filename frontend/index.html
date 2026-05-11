@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HafaFish 渔业交易平台</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- ── Navbar ─────────────────────────────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="navbar-brand">
+    <span class="logo">🐟</span>
+    HafaFish
+  </div>
+  <ul class="navbar-nav">
+    <li><a href="/" class="active" id="nav-home">订单广场</a></li>
+    <li><a href="/reputation.html" id="nav-rep">诚信榜</a></li>
+  </ul>
+  <div class="user-switcher">
+    <button class="user-pill" id="user-pill-btn">
+      <span id="current-user-avatar">👤</span>
+      <span id="current-user-name">选择用户</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<div class="hero">
+  <h1>🌊 海上渔业实时交易平台</h1>
+  <p>保证金锁定订单，AI 扫描验货，诚信评分护航——让每一笔交易都有迹可循</p>
+  <div class="stats-row" id="stats-row">
+    <div class="stat-card"><div class="num" id="stat-open">—</div><div class="lbl">待接单</div></div>
+    <div class="stat-card"><div class="num" id="stat-transit">—</div><div class="lbl">航行中</div></div>
+    <div class="stat-card"><div class="num" id="stat-completed">—</div><div class="lbl">已完成</div></div>
+    <div class="stat-card"><div class="num" id="stat-fishermen">—</div><div class="lbl">注册渔民</div></div>
+  </div>
+</div>
+
+<!-- ── Escrow flow explainer ───────────────────────────────────────────────── -->
+<div style="background:#fff; border-bottom:1px solid var(--border)">
+  <div class="container">
+    <div class="flow-steps">
+      <div class="flow-step">
+        <div class="step-icon">📝</div>
+        <div class="step-label">买家发布<br>需求</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-icon">💰</div>
+        <div class="step-label">预存<br>10%保证金</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-icon">🎣</div>
+        <div class="step-label">渔民<br>出价竞标</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-icon active">🔒</div>
+        <div class="step-label">买家接受<br>保证金锁定</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-icon">⚓</div>
+        <div class="step-label">返航<br>GPS追踪</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-icon">📦</div>
+        <div class="step-label">岸边<br>扫码验货</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-icon">✅</div>
+        <div class="step-label">结算<br>释放资金</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main content ────────────────────────────────────────────────────────── -->
+<div class="container">
+
+  <!-- Post Order Panel -->
+  <div class="section" id="post-order-section">
+    <div class="section-title">📣 发布采购需求</div>
+    <div class="post-order-panel" id="post-order-panel">
+      <div style="text-align:center;padding:1.5rem;color:var(--muted)" id="post-login-prompt">
+        👆 请先在右上角选择您的<strong>买家账户</strong>，然后发布需求
+      </div>
+      <form id="post-order-form" style="display:none">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>🐠 鱼类品种 Species</label>
+            <input type="text" id="f-species" placeholder="e.g. Tiger Prawn, Grouper" required>
+          </div>
+          <div class="form-group">
+            <label>⚖️ 需求量 Quantity (lbs)</label>
+            <input type="number" id="f-qty" min="1" step="1" placeholder="500" required>
+          </div>
+          <div class="form-group">
+            <label>💲 目标价 Target Price ($/lb)</label>
+            <input type="number" id="f-price" min="0.01" step="0.01" placeholder="4.50" required>
+          </div>
+          <div class="form-group">
+            <label>⭐ 品级 Grade</label>
+            <select id="f-grade">
+              <option value="A">A 级（最优）</option>
+              <option value="B">B 级（良好）</option>
+              <option value="C">C 级（一般）</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>📝 备注 Notes</label>
+            <textarea id="f-notes" rows="2" placeholder="例：需在24小时内捕捞，刺身级别"></textarea>
+          </div>
+          <div class="deposit-preview" id="deposit-preview">
+            <span>🔒</span>
+            <span id="deposit-preview-text">填写数量和价格后自动计算保证金</span>
+          </div>
+        </div>
+        <div style="margin-top:1.1rem; display:flex; gap:.75rem; justify-content:flex-end">
+          <button type="submit" class="btn btn-primary btn-lg" id="post-order-btn">
+            📣 发布需求并预存保证金
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order Board -->
+  <div class="section">
+    <div class="section-title" style="justify-content:space-between">
+      <span>📋 订单广场</span>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm filter-btn active" data-filter="all">全部</button>
+        <button class="btn btn-outline btn-sm filter-btn" data-filter="OPEN">🟢 待接单</button>
+        <button class="btn btn-outline btn-sm filter-btn" data-filter="COMMITTED_IN_TRANSIT">🟡 航行中</button>
+        <button class="btn btn-outline btn-sm filter-btn" data-filter="COMPLETED">⚫ 已完成</button>
+      </div>
+    </div>
+    <div class="order-grid" id="order-grid">
+      <div class="empty-state"><div class="icon">⏳</div><h3>加载中...</h3></div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ── Bid Modal ───────────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="bid-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>🎣 竞价报价</h2>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--muted);font-size:.88rem;margin-bottom:1rem" id="bid-modal-desc"></p>
+      <div class="form-group" style="margin-bottom:.85rem">
+        <label>报价 ($/lb)</label>
+        <input type="number" id="bid-price-input" step="0.01" min="0.01" placeholder="3.50">
+      </div>
+      <div class="form-group" style="margin-bottom:.85rem">
+        <label>预计到岸时间 (小时)</label>
+        <input type="number" id="bid-eta-input" step="0.5" min="0.5" max="72" placeholder="6">
+      </div>
+      <div class="form-group" style="margin-bottom:1.1rem">
+        <label>留言</label>
+        <textarea id="bid-msg-input" rows="2" placeholder="货品描述、捕捞地点等..."></textarea>
+      </div>
+      <button class="btn btn-primary w-full" id="submit-bid-btn">提交报价</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Order Detail Modal ──────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="order-detail-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="order-detail-title">订单详情</h2>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body" id="order-detail-body"></div>
+  </div>
+</div>
+
+<!-- ── Review Modal ────────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="review-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⭐ 交易评价</h2>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--muted);font-size:.88rem;margin-bottom:1rem" id="review-modal-desc"></p>
+      <div class="form-group" style="margin-bottom:.85rem">
+        <label>评分 (1-5 星)</label>
+        <div style="display:flex;gap:.5rem;align-items:center;margin-top:.3rem" id="star-picker">
+          <button class="star-btn btn btn-outline btn-sm" data-v="1">★1</button>
+          <button class="star-btn btn btn-outline btn-sm" data-v="2">★★2</button>
+          <button class="star-btn btn btn-outline btn-sm" data-v="3">★★★3</button>
+          <button class="star-btn btn btn-outline btn-sm" data-v="4">★★★★4</button>
+          <button class="star-btn btn btn-outline btn-sm active" data-v="5">★★★★★5</button>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:1.1rem">
+        <label>评语</label>
+        <textarea id="review-comment" rows="2" placeholder="货品质量、交易体验..."></textarea>
+      </div>
+      <button class="btn btn-success w-full" id="submit-review-btn">提交评价</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── User Picker Modal ───────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>👤 选择演示账户</h2>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--muted);font-size:.85rem;margin-bottom:1rem">
+        选择一个角色来体验不同功能。买家可以发布需求；渔民可以出价抢单。
+      </p>
+      <div id="user-picker-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast container ─────────────────────────────────────────────────────── -->
+<div id="toast-container"></div>
+
+<script src="/static/js/api.js"></script>
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentUser = null;
+let allOrders   = [];
+let currentFilter = "all";
+let activeBidOrderId = null;
+let activeReviewOrder = null;
+let selectedRating = 5;
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+(async () => {
+  await loadUsers();
+  await refreshOrders();
+  setInterval(refreshOrders, 15000);
+})();
+
+// ── Users ─────────────────────────────────────────────────────────────────────
+async function loadUsers() {
+  try {
+    store.users = await api.getUsers();
+    renderUserPicker();
+    updateStats();
+  } catch(e) { console.error(e); }
+}
+
+function renderUserPicker() {
+  const list = document.getElementById("user-picker-list");
+  list.innerHTML = store.users.map(u => `
+    <div class="bid-item" style="cursor:pointer" onclick="selectUser(${u.id})">
+      <div>
+        <div style="font-weight:700">${u.avatar_emoji} ${u.display_name}</div>
+        <div class="text-muted text-sm">${u.role === 'buyer' ? '🛒 买家' : '🎣 渔民'} · 余额 $${u.balance.toFixed(2)}</div>
+      </div>
+      <div class="badge badge-${u.role === 'buyer' ? 'open' : 'committed_in_transit'}">${u.role}</div>
+    </div>
+  `).join("");
+}
+
+async function selectUser(userId) {
+  currentUser = store.users.find(u => u.id === userId) || null;
+  closeModal("user-modal");
+  if (currentUser) {
+    document.getElementById("current-user-avatar").textContent = currentUser.avatar_emoji;
+    document.getElementById("current-user-name").textContent = currentUser.display_name;
+    showToast(`已切换为 ${currentUser.avatar_emoji} ${currentUser.display_name}`, "success");
+    if (currentUser.role === "buyer") {
+      document.getElementById("post-login-prompt").style.display = "none";
+      document.getElementById("post-order-form").style.display = "";
+    } else {
+      document.getElementById("post-login-prompt").style.display = "";
+      document.getElementById("post-login-prompt").innerHTML =
+        `🎣 当前登录：<strong>${currentUser.avatar_emoji} ${currentUser.display_name}</strong>（渔民）— 点击订单卡片上的 <strong>出价</strong> 按钮来抢单`;
+      document.getElementById("post-order-form").style.display = "none";
+    }
+  }
+  await refreshOrders();
+}
+
+document.getElementById("user-pill-btn").onclick = () => openModal("user-modal");
+
+// ── Orders ────────────────────────────────────────────────────────────────────
+async function refreshOrders() {
+  try {
+    allOrders = await api.getOrders();
+    updateStats();
+    renderOrders();
+  } catch(e) { console.error(e); }
+}
+
+function updateStats() {
+  const open      = allOrders.filter(o => o.status === "OPEN").length;
+  const transit   = allOrders.filter(o => o.status === "COMMITTED_IN_TRANSIT").length;
+  const done      = allOrders.filter(o => o.status === "COMPLETED").length;
+  const fishermen = store.users.filter(u => u.role === "fisherman").length;
+  document.getElementById("stat-open").textContent      = open;
+  document.getElementById("stat-transit").textContent   = transit;
+  document.getElementById("stat-completed").textContent = done;
+  document.getElementById("stat-fishermen").textContent = fishermen;
+}
+
+function renderOrders() {
+  const grid = document.getElementById("order-grid");
+  let list = allOrders;
+  if (currentFilter !== "all") list = list.filter(o => o.status === currentFilter);
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="icon">🌊</div><h3>暂无订单</h3><p>成为第一个发布需求的买家</p></div>`;
+    return;
+  }
+  grid.innerHTML = list.map(orderCard).join("");
+}
+
+function orderCard(o) {
+  const statusLabels = {
+    OPEN: "🟢 待接单",
+    COMMITTED_IN_TRANSIT: "🚢 航行中",
+    DOCKED: "⚓ 已靠岸",
+    COMPLETED: "✅ 已完成",
+    CANCELLED: "❌ 已取消",
+    DISPUTED: "⚠️ 争议中",
+  };
+  const totalVal = (o.quantity_lbs * o.target_price_per_lb).toFixed(2);
+  const isMine = currentUser && (o.buyer_id === currentUser.id || o.fisherman_id === currentUser.id);
+
+  let actions = "";
+  if (currentUser) {
+    if (o.status === "OPEN" && currentUser.role === "fisherman") {
+      actions += `<button class="btn btn-primary btn-sm" onclick="openBidModal(${o.id})">🎣 出价竞标</button>`;
+    }
+    if (o.status === "OPEN" && currentUser.id === o.buyer_id) {
+      actions += `<button class="btn btn-warning btn-sm" onclick="viewBids(${o.id})">📊 查看报价</button>`;
+      actions += `<button class="btn btn-danger btn-sm" onclick="cancelOrder(${o.id})">取消</button>`;
+    }
+    if (o.status === "COMMITTED_IN_TRANSIT" && currentUser.id === o.fisherman_id) {
+      actions += `<button class="btn btn-success btn-sm" onclick="markDocked(${o.id})">⚓ 到岸报到</button>`;
+    }
+    if (o.status === "DOCKED" && currentUser.id === o.buyer_id) {
+      actions += `<button class="btn btn-success btn-sm" onclick="completeOrder(${o.id})">✅ 确认收货</button>`;
+    }
+    if (o.status === "COMPLETED" && isMine) {
+      actions += `<button class="btn btn-outline btn-sm" onclick="openReviewModal(${o.id})">⭐ 评价</button>`;
+    }
+    actions += `<button class="btn btn-outline btn-sm" onclick="viewOrderDetail(${o.id})">详情</button>`;
+  }
+
+  const gpsHtml = o.gps_lat ? `
+    <div class="gps-tracker" style="margin:.75rem 0;padding:.6rem .85rem">
+      <div class="gps-dot"></div>
+      <div>
+        <div style="font-size:.82rem;font-weight:600">GPS: ${o.gps_lat.toFixed(3)}°N, ${o.gps_lng.toFixed(3)}°E</div>
+        <div style="font-size:.72rem;opacity:.75">实时位置追踪</div>
+      </div>
+    </div>` : "";
+
+  return `
+    <div class="order-card status-${o.status.toLowerCase()}">
+      <div class="order-top">
+        <div>
+          <div class="order-species">${o.species}</div>
+          <div style="margin-top:.3rem">
+            <span class="order-grade">Grade ${o.grade}</span>
+            &nbsp;
+            <span class="badge badge-${o.status.toLowerCase()}">${statusLabels[o.status] || o.status}</span>
+          </div>
+        </div>
+        <div style="text-align:right;font-size:.82rem;color:var(--muted)">
+          #${o.id}<br>
+          <span style="font-size:.75rem">${new Date(o.created_at).toLocaleDateString("zh-CN")}</span>
+        </div>
+      </div>
+
+      <div class="order-meta">
+        <div><span class="text-muted">需求量</span><br><span class="val">${o.quantity_lbs} lbs</span></div>
+        <div><span class="text-muted">目标价</span><br><span class="val">$${o.target_price_per_lb}/lb</span></div>
+        <div><span class="text-muted">总价值</span><br><span class="val">$${totalVal}</span></div>
+        <div><span class="text-muted">买家</span><br><span class="val">${o.buyer?.avatar_emoji || "👤"} ${o.buyer?.display_name || "-"}</span></div>
+      </div>
+
+      <div class="order-deposit-badge">
+        <span><span class="lock">🔒</span> 保证金已锁定</span>
+        <span style="font-weight:700;color:var(--gold)">$${o.deposit_amount.toFixed(2)}</span>
+      </div>
+
+      ${o.fisherman_id ? `<div style="font-size:.82rem;color:var(--muted);margin-bottom:.75rem">🎣 承接渔民：<strong>${o.fisherman?.avatar_emoji || ""} ${o.fisherman?.display_name || "-"}</strong></div>` : ""}
+
+      ${gpsHtml}
+
+      ${o.notes ? `<div style="font-size:.8rem;color:var(--muted);margin-bottom:.75rem;padding:.5rem .7rem;background:#f8fafc;border-radius:6px">📝 ${o.notes}</div>` : ""}
+
+      <div class="order-actions">${actions}</div>
+    </div>`;
+}
+
+// ── Filter buttons ─────────────────────────────────────────────────────────────
+document.querySelectorAll(".filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentFilter = btn.dataset.filter;
+    renderOrders();
+  });
+});
+
+// ── Post Order Form ────────────────────────────────────────────────────────────
+["f-qty","f-price"].forEach(id => {
+  document.getElementById(id).addEventListener("input", updateDepositPreview);
+});
+
+function updateDepositPreview() {
+  const qty   = parseFloat(document.getElementById("f-qty").value) || 0;
+  const price = parseFloat(document.getElementById("f-price").value) || 0;
+  const total = qty * price;
+  const dep   = total * 0.10;
+  const preview = document.getElementById("deposit-preview-text");
+  if (total > 0) {
+    preview.innerHTML = `🔒 预存保证金：<strong style="color:var(--gold)">$${dep.toFixed(2)}</strong>（总价值 $${total.toFixed(2)} 的 10%）`;
+  } else {
+    preview.textContent = "填写数量和价格后自动计算保证金";
+  }
+}
+
+document.getElementById("post-order-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+  const btn = document.getElementById("post-order-btn");
+  btn.disabled = true;
+  try {
+    await api.createOrder({
+      buyer_id: currentUser.id,
+      species: document.getElementById("f-species").value.trim(),
+      quantity_lbs: parseFloat(document.getElementById("f-qty").value),
+      target_price_per_lb: parseFloat(document.getElementById("f-price").value),
+      grade: document.getElementById("f-grade").value,
+      notes: document.getElementById("f-notes").value.trim() || null,
+    });
+    showToast("✅ 需求已发布，保证金已锁定！", "success");
+    e.target.reset();
+    document.getElementById("deposit-preview-text").textContent = "填写数量和价格后自动计算保证金";
+    store.users = await api.getUsers();
+    currentUser = store.users.find(u => u.id === currentUser.id);
+    await refreshOrders();
+  } catch(err) {
+    showToast("❌ " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ── Bid Modal ─────────────────────────────────────────────────────────────────
+function openBidModal(orderId) {
+  const order = allOrders.find(o => o.id === orderId);
+  if (!order) return;
+  activeBidOrderId = orderId;
+  document.getElementById("bid-modal-desc").innerHTML =
+    `<strong>${order.species}</strong> · ${order.quantity_lbs} lbs · Grade ${order.grade}<br>买家目标价 <strong>$${order.target_price_per_lb}/lb</strong>`;
+  document.getElementById("bid-price-input").value = "";
+  document.getElementById("bid-eta-input").value = "";
+  document.getElementById("bid-msg-input").value = "";
+  openModal("bid-modal");
+}
+
+document.getElementById("submit-bid-btn").addEventListener("click", async () => {
+  if (!currentUser || !activeBidOrderId) return;
+  const price = parseFloat(document.getElementById("bid-price-input").value);
+  const eta   = parseFloat(document.getElementById("bid-eta-input").value) || null;
+  const msg   = document.getElementById("bid-msg-input").value.trim() || null;
+  if (!price || price <= 0) { showToast("请输入有效报价", "warning"); return; }
+  const btn = document.getElementById("submit-bid-btn");
+  btn.disabled = true;
+  try {
+    await api.placeBid({
+      order_id: activeBidOrderId,
+      fisherman_id: currentUser.id,
+      offered_price_per_lb: price,
+      estimated_arrival_hours: eta,
+      message: msg,
+    });
+    showToast("🎣 报价成功！等待买家接受", "success");
+    closeModal("bid-modal");
+    await refreshOrders();
+  } catch(err) {
+    showToast("❌ " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ── View Bids (order detail) ───────────────────────────────────────────────────
+async function viewBids(orderId) {
+  const order = allOrders.find(o => o.id === orderId);
+  const bids  = await api.getBidsForOrder(orderId);
+
+  const bidsHtml = bids.length === 0
+    ? `<div class="empty-state" style="padding:1.5rem"><div class="icon">🎣</div><h3>暂无报价</h3></div>`
+    : bids.filter(b => b.status === "PENDING").map(b => `
+      <div class="bid-item">
+        <div class="bid-info">
+          <div class="bid-price">$${b.offered_price_per_lb}/lb</div>
+          <div class="bid-fisher">${b.fisherman?.avatar_emoji || "🎣"} ${b.fisherman?.display_name || "渔民"}
+            ${b.estimated_arrival_hours ? ` · ⏱ ${b.estimated_arrival_hours}h 到岸` : ""}
+          </div>
+          ${b.message ? `<div style="font-size:.78rem;color:var(--muted);margin-top:.2rem">"${b.message}"</div>` : ""}
+        </div>
+        <button class="btn btn-success btn-sm" onclick="doAcceptBid(${b.id})">✅ 接受</button>
+      </div>`).join("");
+
+  document.getElementById("order-detail-title").textContent = `#${order.id} ${order.species} — 报价列表`;
+  document.getElementById("order-detail-body").innerHTML = `
+    <div class="escrow-locked" style="margin-bottom:1.1rem">
+      <span class="lock-icon">🔒</span>
+      <div>
+        <div>保证金已锁定 <span class="amount">$${order.deposit_amount.toFixed(2)}</span></div>
+        <div class="sub">接受报价后，订单进入"承诺-航行中"状态，双方均受保护</div>
+      </div>
+    </div>
+    <div class="bid-list">${bidsHtml}</div>`;
+  openModal("order-detail-modal");
+}
+
+async function doAcceptBid(bidId) {
+  try {
+    await api.acceptBid(bidId);
+    showToast("🔒 报价已接受！订单锁定，渔民正在返航", "success");
+    closeModal("order-detail-modal");
+    await refreshOrders();
+  } catch(err) {
+    showToast("❌ " + err.message, "error");
+  }
+}
+
+// ── Order Detail ───────────────────────────────────────────────────────────────
+async function viewOrderDetail(orderId) {
+  const order = allOrders.find(o => o.id === orderId);
+  if (!order) return;
+  document.getElementById("order-detail-title").textContent = `#${order.id} ${order.species}`;
+  document.getElementById("order-detail-body").innerHTML = `
+    <div class="order-meta" style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem .8rem;font-size:.88rem;margin-bottom:1rem">
+      <div><span class="text-muted">状态</span><br><span class="val">${order.status}</span></div>
+      <div><span class="text-muted">品种</span><br><span class="val">${order.species} (Grade ${order.grade})</span></div>
+      <div><span class="text-muted">需求量</span><br><span class="val">${order.quantity_lbs} lbs</span></div>
+      <div><span class="text-muted">目标价</span><br><span class="val">$${order.target_price_per_lb}/lb</span></div>
+      <div><span class="text-muted">买家</span><br><span class="val">${order.buyer?.display_name || "-"}</span></div>
+      <div><span class="text-muted">渔民</span><br><span class="val">${order.fisherman?.display_name || "待接单"}</span></div>
+    </div>
+    <div class="escrow-locked">
+      <span class="lock-icon">🔒</span>
+      <div>
+        <div>保证金 <span class="amount">$${order.deposit_amount.toFixed(2)}</span></div>
+        <div class="sub">违约取消将扣留 50% 作为赔偿，余款退回</div>
+      </div>
+    </div>
+    ${order.notes ? `<div style="margin-top:.85rem;padding:.7rem;background:#f8fafc;border-radius:8px;font-size:.85rem">📝 ${order.notes}</div>` : ""}
+    ${order.ai_quality_score != null ? `<div style="margin-top:.85rem;font-size:.85rem">🤖 AI 扫描质量分：<strong>${order.ai_quality_score}</strong> / 100</div>` : ""}
+    ${order.dock_quality_score != null ? `<div style="font-size:.85rem">⚓ 岸边复核质量分：<strong>${order.dock_quality_score}</strong> / 100</div>` : ""}
+  `;
+  openModal("order-detail-modal");
+}
+
+// ── Status transitions ─────────────────────────────────────────────────────────
+async function markDocked(orderId) {
+  try {
+    await api.updateOrderStatus(orderId, {
+      status: "DOCKED",
+      gps_lat: 25.361 + (Math.random() - 0.5) * 0.1,
+      gps_lng: 56.374 + (Math.random() - 0.5) * 0.1,
+    });
+    showToast("⚓ 已到岸！等待买家确认收货", "success");
+    await refreshOrders();
+  } catch(err) { showToast("❌ " + err.message, "error"); }
+}
+
+async function completeOrder(orderId) {
+  const quality = Math.round(85 + Math.random() * 15);
+  try {
+    await api.updateOrderStatus(orderId, {
+      status: "COMPLETED",
+      dock_quality_score: quality,
+    });
+    showToast(`✅ 收货确认！保证金已释放给渔民。岸边复核质量分：${quality}`, "success");
+    await refreshOrders();
+  } catch(err) { showToast("❌ " + err.message, "error"); }
+}
+
+async function cancelOrder(orderId) {
+  const order = allOrders.find(o => o.id === orderId);
+  const msg = order.fisherman_id
+    ? "⚠️ 渔民已接单！取消将扣除 50% 保证金作为赔偿，确认取消？"
+    : "确认取消此订单？保证金将全额退回。";
+  if (!confirm(msg)) return;
+  try {
+    await api.updateOrderStatus(orderId, { status: "CANCELLED" });
+    showToast("订单已取消", "warning");
+    await refreshOrders();
+  } catch(err) { showToast("❌ " + err.message, "error"); }
+}
+
+// ── Review ─────────────────────────────────────────────────────────────────────
+function openReviewModal(orderId) {
+  activeReviewOrder = allOrders.find(o => o.id === orderId);
+  if (!activeReviewOrder || !currentUser) return;
+  const reviewee = currentUser.id === activeReviewOrder.buyer_id
+    ? activeReviewOrder.fisherman
+    : activeReviewOrder.buyer;
+  document.getElementById("review-modal-desc").innerHTML =
+    `评价 <strong>${reviewee?.avatar_emoji} ${reviewee?.display_name}</strong> — 订单 #${orderId} ${activeReviewOrder.species}`;
+  selectedRating = 5;
+  document.querySelectorAll(".star-btn").forEach(b => {
+    b.classList.toggle("active", parseInt(b.dataset.v) === 5);
+  });
+  openModal("review-modal");
+}
+
+document.getElementById("star-picker").addEventListener("click", (e) => {
+  const btn = e.target.closest(".star-btn");
+  if (!btn) return;
+  selectedRating = parseInt(btn.dataset.v);
+  document.querySelectorAll(".star-btn").forEach(b => {
+    b.classList.toggle("active", parseInt(b.dataset.v) === selectedRating);
+  });
+});
+
+document.getElementById("submit-review-btn").addEventListener("click", async () => {
+  if (!currentUser || !activeReviewOrder) return;
+  const revieweeId = currentUser.id === activeReviewOrder.buyer_id
+    ? activeReviewOrder.fisherman_id
+    : activeReviewOrder.buyer_id;
+  const comment = document.getElementById("review-comment").value.trim() || null;
+  const btn = document.getElementById("submit-review-btn");
+  btn.disabled = true;
+  try {
+    await api.postReview({
+      order_id: activeReviewOrder.id,
+      reviewer_id: currentUser.id,
+      reviewee_id: revieweeId,
+      rating: selectedRating,
+      comment,
+    });
+    showToast("⭐ 评价成功！对方信用分已更新", "success");
+    closeModal("review-modal");
+  } catch(err) {
+    showToast("❌ " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
