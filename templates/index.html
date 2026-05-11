@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LobsterVision — AI Compliance Scanner</title>
+  <link rel="stylesheet" href="/static/css/main.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+<!-- ===================== HEADER ===================== -->
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-icon">🦞</span>
+      <div>
+        <h1>LobsterVision</h1>
+        <p class="brand-sub">AI Compliance Scanner · 智能合规检测</p>
+      </div>
+    </div>
+    <button class="btn-icon" id="btnCalibrate" title="Calibrate scale">⚖️</button>
+  </div>
+</header>
+
+<!-- ===================== MAIN ======================== -->
+<main class="app-main">
+
+  <!-- ---- Scan Tabs ---- -->
+  <div class="tab-bar">
+    <button class="tab active" data-tab="camera">📷 Camera</button>
+    <button class="tab" data-tab="upload">📂 Upload</button>
+  </div>
+
+  <!-- CAMERA TAB -->
+  <div class="tab-content active" id="tab-camera">
+    <div class="camera-container" id="cameraContainer">
+      <video id="videoFeed" autoplay playsinline muted></video>
+      <canvas id="overlayCanvas"></canvas>
+      <div class="camera-guide">
+        <div class="guide-box">
+          <span class="guide-label">Place lobster here · 将龙虾放入框内</span>
+        </div>
+      </div>
+      <div class="camera-off-msg" id="cameraOffMsg">
+        <span>📵</span>
+        <p>Camera not started</p>
+        <button class="btn-primary" id="btnStartCamera">Start Camera · 开启摄像头</button>
+      </div>
+    </div>
+
+    <div class="scan-controls">
+      <button class="btn-scan" id="btnCapture" disabled>
+        <span class="scan-icon">⬤</span>
+        <span>SCAN · 扫描</span>
+      </button>
+      <label class="toggle-label">
+        <input type="checkbox" id="chkAutoScan" />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        <span>Auto · 自动</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- UPLOAD TAB -->
+  <div class="tab-content" id="tab-upload">
+    <div class="upload-zone" id="uploadZone">
+      <span class="upload-icon">📤</span>
+      <p>Drag &amp; drop a photo, or tap to choose</p>
+      <p class="upload-sub">拖放图片，或点击选择 · JPEG / PNG</p>
+      <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+    </div>
+    <div class="preview-container" id="previewContainer" hidden>
+      <img id="previewImg" alt="Preview" />
+      <button class="btn-secondary btn-clear" id="btnClearUpload">✕ Clear · 清除</button>
+    </div>
+    <button class="btn-primary btn-scan-upload" id="btnScanUpload" disabled>
+      🔍 Analyse · 开始分析
+    </button>
+  </div>
+
+  <!-- ===================== RESULT PANEL ===================== -->
+  <section class="result-panel" id="resultPanel" hidden>
+    <div class="result-header" id="resultHeader">
+      <span class="result-icon" id="resultIcon">—</span>
+      <div>
+        <p class="result-status" id="resultStatus">—</p>
+        <p class="result-status-zh" id="resultStatusZh">—</p>
+      </div>
+    </div>
+
+    <div class="result-annotated-wrap" id="annotatedWrap" hidden>
+      <img id="annotatedImg" alt="Annotated scan" />
+    </div>
+
+    <div class="result-metrics">
+      <div class="metric-card" id="cardLength">
+        <span class="metric-label">Carapace · 甲壳长</span>
+        <span class="metric-value" id="metricLength">—</span>
+        <span class="metric-unit">mm</span>
+      </div>
+      <div class="metric-card" id="cardEggs">
+        <span class="metric-label">Eggs · 抱卵</span>
+        <span class="metric-value" id="metricEggs">—</span>
+      </div>
+      <div class="metric-card" id="cardVNotch">
+        <span class="metric-label">V-Notch · V缺口</span>
+        <span class="metric-value" id="metricVNotch">—</span>
+      </div>
+      <div class="metric-card" id="cardConf">
+        <span class="metric-label">Confidence · 置信度</span>
+        <span class="metric-value" id="metricConf">—</span>
+      </div>
+    </div>
+
+    <div class="result-message" id="resultMessage"></div>
+    <div class="scale-warn" id="scaleWarn" hidden>⚠️ Uncalibrated scale — measurements are estimates · 未校准刻度，测量为估算值</div>
+  </section>
+
+  <!-- ===================== LEGAL RANGE BAR ===================== -->
+  <section class="range-bar-section" id="rangeBarSection" hidden>
+    <p class="range-label">Carapace Length Range · 甲壳长度范围</p>
+    <div class="range-bar">
+      <div class="range-zone illegal-small" style="width:32.8%">
+        <span>&lt;82.5</span>
+      </div>
+      <div class="range-zone legal" style="width:34.4%">
+        <span>82.5 – 127</span>
+      </div>
+      <div class="range-zone illegal-large" style="width:32.8%">
+        <span>&gt;127</span>
+      </div>
+      <div class="range-marker" id="rangeMarker" hidden></div>
+    </div>
+    <div class="range-legend">
+      <span class="leg-dot red"></span><span>Release · 放生</span>
+      <span class="leg-dot green"></span><span>Keep · 留存</span>
+      <span class="leg-dot orange"></span><span>Oversize · 超大</span>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===================== CALIBRATION MODAL ===================== -->
+<div class="modal-backdrop" id="calModal" hidden>
+  <div class="modal">
+    <h2>Scale Calibration · 刻度校准</h2>
+    <p>Place a known-length reference object (e.g. ruler, 100 mm card) in the frame alongside the lobster, then enter the measurements below.</p>
+    <p class="cal-sub">将已知长度的参照物（如尺子或100mm卡片）与龙虾一起放入画面，然后填写以下数据。</p>
+    <label>Reference span in image (pixels · 像素):
+      <input type="number" id="calRefPx" min="1" placeholder="e.g. 250" />
+    </label>
+    <label>Known real-world length (mm · 毫米):
+      <input type="number" id="calRefMm" min="1" placeholder="e.g. 100" />
+    </label>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="btnCalCancel">Cancel · 取消</button>
+      <button class="btn-primary" id="btnCalSave">Save · 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== LOADING OVERLAY ===================== -->
+<div class="loading-overlay" id="loadingOverlay" hidden>
+  <div class="spinner"></div>
+  <p>Scanning · 扫描中…</p>
+</div>
+
+<!-- Alarm audio (triggered by JS) -->
+<audio id="audioAlarm" src="/static/audio/alarm.mp3" preload="auto"></audio>
+<audio id="audioBeep"  src="/static/audio/beep.mp3"  preload="auto"></audio>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
