@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>渔获赏金看板</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── CSS variables ─────────────────────────────────────────── */
+    :root {
+      --deep:      #0a1628;
+      --mid:       #0d2137;
+      --panel:     #0f3460;
+      --surface:   #1a4a7a;
+      --teal:      #00b4d8;
+      --teal-hi:   #48cae4;
+      --gold:      #ffd60a;
+      --urgent:    #ff6b35;
+      --urgent-hi: #ff8c42;
+      --ok:        #2ec4b6;
+      --txt:       #e8f4f8;
+      --txt2:      #90c5d4;
+      --txt3:      #4a7a8a;
+      --card-bg:   rgba(15,52,96,.70);
+      --border:    rgba(0,180,216,.28);
+      --glow:      0 0 22px rgba(0,180,216,.30);
+    }
+
+    /* ── Reset ─────────────────────────────────────────────────── */
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      background: var(--deep);
+      color: var(--txt);
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ambient ocean glow */
+    body::before {
+      content:'';
+      position:fixed; inset:0;
+      background:
+        radial-gradient(ellipse at 15% 50%, rgba(0,100,180,.14) 0%, transparent 55%),
+        radial-gradient(ellipse at 85% 15%, rgba(0,60,120,.18) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 85%, rgba(0,180,216,.06) 0%, transparent 50%);
+      pointer-events:none; z-index:0;
+    }
+
+    /* ── Module wrappers ───────────────────────────────────────── */
+    .module { position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; }
+    .module.hidden { display:none; }
+
+    /* ── Header ────────────────────────────────────────────────── */
+    header {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 22px;
+      background: linear-gradient(180deg, rgba(10,22,40,.96) 0%, transparent 100%);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position:sticky; top:0; z-index:100;
+    }
+    .hd-left { display:flex; align-items:center; gap:12px; }
+    .hd-logo { font-size:26px; }
+    .hd-title { font-size:19px; font-weight:700; color:var(--teal-hi); text-shadow:0 0 10px rgba(72,202,228,.45); }
+    .hd-sub   { font-size:11px; color:var(--txt2); margin-top:2px; }
+
+    .ws-pill {
+      display:flex; align-items:center; gap:7px;
+      padding:5px 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius:20px; font-size:12px; color:var(--txt2);
+    }
+    .ws-dot {
+      width:8px; height:8px; border-radius:50%; background:#555;
+      transition: background .4s, box-shadow .4s;
+    }
+    .ws-dot.live      { background:var(--ok);    box-shadow:0 0 7px var(--ok);   animation:blink 2s infinite; }
+    .ws-dot.sim       { background:var(--gold);  box-shadow:0 0 7px var(--gold); animation:blink 3s infinite; }
+    .ws-dot.error     { background:#ff4444; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    /* ── Flash alert banner ────────────────────────────────────── */
+    #alert-banner {
+      position:fixed; top:66px; left:50%;
+      transform: translateX(-50%) translateY(-130px);
+      z-index:999;
+      background: linear-gradient(135deg, var(--urgent) 0%, #c0392b 100%);
+      border: 1px solid var(--urgent-hi);
+      border-radius:14px;
+      padding:13px 20px;
+      display:flex; align-items:center; gap:12px;
+      max-width:480px; width:90%;
+      box-shadow: 0 4px 32px rgba(255,107,53,.5);
+      transition: transform .42s cubic-bezier(.34,1.56,.64,1);
+    }
+    #alert-banner.show { transform: translateX(-50%) translateY(0); }
+    #alert-banner.flash { animation: alertFlash .28s ease-in-out 4; }
+    @keyframes alertFlash {
+      0%,100%{ opacity:1; box-shadow:0 4px 32px rgba(255,107,53,.5); }
+      50%    { opacity:.7; box-shadow:0 4px 56px rgba(255,107,53,.9),0 0 80px rgba(255,107,53,.35); }
+    }
+    .alert-icon { font-size:22px; flex-shrink:0; }
+    .alert-body .alert-h { font-weight:700; font-size:14px; }
+    .alert-body .alert-d { font-size:12px; opacity:.9; margin-top:2px; }
+    .alert-close { margin-left:auto; background:none; border:none; color:#fff; cursor:pointer; font-size:18px; opacity:.8; padding:4px; }
+
+    /* ── Main layout ───────────────────────────────────────────── */
+    main { flex:1; padding:18px 20px; max-width:1360px; margin:0 auto; width:100%; }
+
+    /* ── Stats strip ───────────────────────────────────────────── */
+    .stats-strip {
+      display:grid; grid-template-columns:repeat(3,1fr); gap:12px;
+      margin-bottom:18px;
+    }
+    .stat-box {
+      background:var(--card-bg); border:1px solid var(--border); border-radius:12px;
+      padding:14px; text-align:center; box-shadow:var(--glow);
+    }
+    .stat-v { font-size:24px; font-weight:700; color:var(--teal-hi); transition:color .3s; }
+    .stat-v.flash-num { animation: numFlash .5s ease-out; }
+    @keyframes numFlash { 0%{color:#fff} 100%{color:var(--teal-hi)} }
+    .stat-l { font-size:11px; color:var(--txt3); margin-top:4px; }
+
+    /* ── Section header ────────────────────────────────────────── */
+    .sec-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+    .sec-title { font-size:17px; font-weight:700; color:var(--teal-hi); display:flex; align-items:center; gap:7px; }
+    .last-upd  { font-size:11px; color:var(--txt3); }
+
+    /* ── Grid ──────────────────────────────────────────────────── */
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:18px; }
+    @media(max-width:720px){ .grid2{ grid-template-columns:1fr; } }
+
+    /* ── Card ──────────────────────────────────────────────────── */
+    .card {
+      background:var(--card-bg); border:1px solid var(--border);
+      border-radius:16px; padding:18px;
+      backdrop-filter:blur(10px); box-shadow:var(--glow);
+    }
+    .card-title {
+      font-size:13px; font-weight:600; color:var(--txt2);
+      margin-bottom:14px; display:flex; align-items:center; gap:6px;
+    }
+
+    /* ── Pie chart ─────────────────────────────────────────────── */
+    .chart-wrap {
+      position:relative; height:280px;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .chart-wrap canvas { max-height:280px; }
+    .chart-center {
+      position:absolute; text-align:center; pointer-events:none;
+      top:50%; transform:translateY(-50%);
+    }
+    .chart-center .ct-val  { font-size:28px; font-weight:700; color:var(--teal-hi); }
+    .chart-center .ct-unit { font-size:11px; color:var(--txt2); }
+    .chart-wrap.pie-flash { animation: pieFlash .55s ease-out; }
+    @keyframes pieFlash {
+      0%  { filter:brightness(1); }
+      40% { filter:brightness(1.55) saturate(1.6); }
+      100%{ filter:brightness(1); }
+    }
+
+    /* ── Buyer list ────────────────────────────────────────────── */
+    .buyer-item {
+      display:flex; align-items:center; gap:11px;
+      padding:11px 0; border-bottom:1px solid rgba(0,180,216,.10);
+      transition:background .2s;
+    }
+    .buyer-item:last-child { border-bottom:none; }
+    .buyer-item.hi { animation: rowHi 1.4s ease-out; }
+    @keyframes rowHi { 0%{background:rgba(0,180,216,.20)} 100%{background:transparent} }
+
+    .b-avatar {
+      width:40px; height:40px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:15px; font-weight:700; flex-shrink:0;
+    }
+    .b-info { flex:1; min-width:0; }
+    .b-name  { font-size:13px; font-weight:600; color:var(--txt); }
+    .b-bar   { height:4px; background:rgba(255,255,255,.10); border-radius:2px; margin-top:6px; overflow:hidden; }
+    .b-fill  { height:100%; border-radius:2px; transition:width .8s ease; }
+    .b-right { text-align:right; flex-shrink:0; }
+    .b-amt   { font-size:15px; font-weight:700; }
+    .b-unit  { font-size:10px; color:var(--txt3); }
+    .urgent-tag {
+      display:inline-block; background:var(--urgent); color:#fff;
+      font-size:10px; padding:1px 6px; border-radius:8px; margin-top:3px;
+      animation: urgPulse 1s infinite;
+    }
+    @keyframes urgPulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+    /* ── Activity feed ─────────────────────────────────────────── */
+    .feed { max-height:190px; overflow-y:auto; }
+    .feed::-webkit-scrollbar { width:3px; }
+    .feed::-webkit-scrollbar-thumb { background:var(--panel); border-radius:2px; }
+    .feed-item {
+      display:flex; gap:10px; padding:7px 0;
+      border-bottom:1px solid rgba(0,180,216,.08);
+      font-size:12px; animation: slideIn .3s ease-out;
+    }
+    @keyframes slideIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+    .f-time  { color:var(--txt3); flex-shrink:0; width:46px; }
+    .f-text  { color:var(--txt2); flex:1; }
+    .f-delta { flex-shrink:0; font-weight:600; }
+    .pos { color:var(--ok); }
+    .neg { color:#ff6b6b; }
+    .feed-empty { color:var(--txt3); font-size:12px; padding:8px 0; }
+
+    /* ── One-click Set-Sail button ─────────────────────────────── */
+    .cta { padding:22px; display:flex; justify-content:center; }
+    .btn-sail {
+      position:relative; overflow:hidden;
+      background: linear-gradient(135deg, #0077b6 0%, #00b4d8 50%, #0077b6 100%);
+      background-size:200% 100%;
+      border: 2px solid var(--teal); border-radius:50px;
+      color:#fff; cursor:pointer;
+      font-size:17px; font-weight:700; letter-spacing:2px;
+      padding:15px 52px;
+      box-shadow: 0 0 32px rgba(0,180,216,.42), inset 0 1px 0 rgba(255,255,255,.18);
+      transition: transform .28s ease, box-shadow .28s ease, background-position .4s ease;
+    }
+    .btn-sail::before {
+      content:'';
+      position:absolute; top:-50%; left:-50%; width:200%; height:200%;
+      background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,.10) 50%, transparent 70%);
+      animation: shimmer 3.5s infinite;
+    }
+    @keyframes shimmer { 0%{transform:translateX(-100%) rotate(45deg)} 100%{transform:translateX(100%) rotate(45deg)} }
+    .btn-sail:hover  { transform:translateY(-3px) scale(1.03); box-shadow:0 8px 44px rgba(0,180,216,.65); background-position:right center; }
+    .btn-sail:active { transform:translateY(0) scale(.98); }
+
+    /* ══════════════════════════════════════════════════════════════
+       MODULE 2 — Camera + GPS
+    ══════════════════════════════════════════════════════════════ */
+    #mod-camera main { padding:16px; gap:16px; display:flex; flex-direction:column; }
+
+    .back-btn {
+      background:var(--card-bg); border:1px solid var(--border);
+      color:var(--teal); padding:7px 15px; border-radius:20px;
+      cursor:pointer; font-size:13px; transition:all .2s;
+    }
+    .back-btn:hover { background:var(--panel); box-shadow:var(--glow); }
+
+    /* Camera viewport */
+    .cam-viewport {
+      position:relative; background:#000;
+      border:2px solid var(--border); border-radius:16px;
+      overflow:hidden; aspect-ratio:16/9; max-height:48vh;
+    }
+    .cam-viewport video { width:100%; height:100%; object-fit:cover; display:block; }
+    .cam-overlay { position:absolute; inset:0; pointer-events:none; }
+
+    /* scan line */
+    .scan-line {
+      position:absolute; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, transparent, var(--teal), transparent);
+      animation: scanDown 3s linear infinite;
+    }
+    @keyframes scanDown { 0%{top:0;opacity:1} 100%{top:100%;opacity:.25} }
+
+    /* corner brackets */
+    .corners::before,.corners::after,
+    .corners .br::before,.corners .br::after {
+      content:''; position:absolute; width:28px; height:28px;
+      border-color:var(--teal); border-style:solid;
+    }
+    .corners::before { top:14px;  left:14px;  border-width:3px 0 0 3px; }
+    .corners::after  { top:14px;  right:14px; border-width:3px 3px 0 0; }
+    .corners .br::before { bottom:14px; left:14px;  border-width:0 0 3px 3px; }
+    .corners .br::after  { bottom:14px; right:14px; border-width:0 3px 3px 0; }
+
+    .cam-status {
+      position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
+      background:rgba(0,0,0,.68); padding:5px 16px; border-radius:20px;
+      font-size:12px; color:var(--teal); white-space:nowrap;
+    }
+    .cam-placeholder {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:10px; height:100%; color:var(--txt3);
+    }
+    .cam-placeholder .icon { font-size:44px; }
+    .cam-placeholder button {
+      margin-top:6px; padding:8px 20px;
+      background:var(--teal); border:none; border-radius:20px;
+      color:#fff; cursor:pointer; font-size:13px;
+    }
+
+    /* GPS card */
+    .gps-card {
+      background:var(--card-bg); border:1px solid var(--border);
+      border-radius:16px; padding:18px;
+    }
+    .gps-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .gps-title { font-size:14px; font-weight:600; color:var(--teal-hi); display:flex; align-items:center; gap:7px; }
+    .rec-pill {
+      display:flex; align-items:center; gap:6px;
+      font-size:11px; color:var(--urgent);
+    }
+    .rec-dot { width:7px; height:7px; border-radius:50%; background:var(--urgent); animation:blink 1s infinite; }
+
+    .coords-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+    .coord-box {
+      background:rgba(0,180,216,.08); border:1px solid rgba(0,180,216,.20);
+      border-radius:10px; padding:11px;
+    }
+    .coord-lbl { font-size:10px; color:var(--txt3); margin-bottom:3px; }
+    .coord-val { font-size:15px; font-weight:700; font-family:monospace; color:var(--teal-hi); }
+
+    .track-list { max-height:110px; overflow-y:auto; }
+    .track-list::-webkit-scrollbar { width:3px; }
+    .track-list::-webkit-scrollbar-thumb { background:var(--panel); }
+    .track-pt { display:flex; gap:10px; padding:5px 0; border-bottom:1px solid rgba(0,180,216,.08); font-size:11px; color:var(--txt2); }
+    .track-t  { color:var(--txt3); width:58px; flex-shrink:0; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODULE 1 — BOUNTY DASHBOARD (赏金看板)
+══════════════════════════════════════════════════════════════ -->
+<div id="mod-dashboard" class="module">
+
+  <header>
+    <div class="hd-left">
+      <span class="hd-logo">🐟</span>
+      <div>
+        <div class="hd-title">渔获赏金看板</div>
+        <div class="hd-sub">码头实时行情 · 买家需求汇总</div>
+      </div>
+    </div>
+    <div class="ws-pill">
+      <div class="ws-dot" id="ws-dot"></div>
+      <span id="ws-label">连接中…</span>
+    </div>
+  </header>
+
+  <!-- Flash alert -->
+  <div id="alert-banner">
+    <span class="alert-icon">🚨</span>
+    <div class="alert-body">
+      <div class="alert-h" id="alert-h">紧急需求</div>
+      <div class="alert-d" id="alert-d"></div>
+    </div>
+    <button class="alert-close" onclick="hideAlert()">✕</button>
+  </div>
+
+  <main>
+    <!-- Stats strip -->
+    <div class="stats-strip">
+      <div class="stat-box">
+        <div class="stat-v" id="s-total">—</div>
+        <div class="stat-l">总需求量（磅）</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-v" id="s-buyers">4</div>
+        <div class="stat-l">活跃买家数</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-v" id="s-updates">0</div>
+        <div class="stat-l">今日更新次数</div>
+      </div>
+    </div>
+
+    <!-- Section heading -->
+    <div class="sec-hd">
+      <div class="sec-title">📊 总需求大饼图</div>
+      <div class="last-upd">最后更新：<span id="last-upd-time">—</span></div>
+    </div>
+
+    <!-- Pie chart + buyer list -->
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">🎣 各鱼种需求分布</div>
+        <div class="chart-wrap" id="chart-wrap">
+          <canvas id="pieChart"></canvas>
+          <div class="chart-center">
+            <div class="ct-val"  id="ct-val">—</div>
+            <div class="ct-unit">总磅数</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🏪 买家需求缺口</div>
+        <div id="buyer-list"></div>
+      </div>
+    </div>
+
+    <!-- Activity feed -->
+    <div class="card">
+      <div class="card-title">📡 实时动态</div>
+      <div class="feed" id="feed">
+        <div class="feed-empty">等待数据推送…</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- One-click Set Sail -->
+  <div class="cta">
+    <button class="btn-sail" onclick="goToSea()">⚓ 一键出海</button>
+  </div>
+
+</div><!-- /mod-dashboard -->
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODULE 2 — CAMERA SCAN + GPS (扫描 + 轨迹)
+══════════════════════════════════════════════════════════════ -->
+<div id="mod-camera" class="module hidden">
+
+  <header>
+    <div class="hd-left">
+      <span class="hd-logo">📸</span>
+      <div>
+        <div class="hd-title">扫描模式</div>
+        <div class="hd-sub">鱼获识别 · GPS 轨迹记录</div>
+      </div>
+    </div>
+    <button class="back-btn" onclick="returnToDashboard()">← 返回看板</button>
+  </header>
+
+  <main>
+    <!-- Camera -->
+    <div class="cam-viewport" id="cam-viewport">
+      <video id="cam-video" autoplay playsinline muted></video>
+      <div class="cam-overlay corners">
+        <div class="br"></div>
+        <div class="scan-line"></div>
+        <div class="cam-status" id="cam-status">🔍 初始化相机…</div>
+      </div>
+      <div id="cam-placeholder" class="cam-placeholder" style="display:none">
+        <div class="icon">📷</div>
+        <div>相机权限未授予</div>
+        <button onclick="startCamera()">开启相机</button>
+      </div>
+    </div>
+
+    <!-- GPS -->
+    <div class="gps-card">
+      <div class="gps-hd">
+        <div class="gps-title">📍 GPS 轨迹记录</div>
+        <div class="rec-pill" id="rec-pill" style="display:none">
+          <div class="rec-dot"></div>REC&nbsp;记录中
+        </div>
+      </div>
+      <div class="coords-grid">
+        <div class="coord-box">
+          <div class="coord-lbl">纬度 Latitude</div>
+          <div class="coord-val" id="g-lat">获取中…</div>
+        </div>
+        <div class="coord-box">
+          <div class="coord-lbl">经度 Longitude</div>
+          <div class="coord-val" id="g-lng">获取中…</div>
+        </div>
+        <div class="coord-box">
+          <div class="coord-lbl">精度（米）</div>
+          <div class="coord-val" id="g-acc">—</div>
+        </div>
+        <div class="coord-box">
+          <div class="coord-lbl">已记录轨迹点</div>
+          <div class="coord-val" id="g-pts">0</div>
+        </div>
+      </div>
+      <div class="card-title" style="margin-bottom:8px">🗺️ 轨迹记录</div>
+      <div class="track-list" id="track-list">
+        <div style="color:var(--txt3);font-size:11px;padding:4px 0">等待 GPS 信号…</div>
+      </div>
+    </div>
+  </main>
+
+</div><!-- /mod-camera -->
+
+
+<script>
+/* ============================================================
+   State
+============================================================ */
+const S = {
+  buyers:       [],
+  totalDemands: {},
+  updateCount:  0,
+  gpsWatchId:   null,
+  trackPts:     [],
+  camStream:    null,
+  ws:           null,
+  simMode:      false,
+};
+
+/* ============================================================
+   WebSocket — connect to Python server
+============================================================ */
+function connectWS() {
+  let ws;
+  try { ws = new WebSocket('ws://localhost:8765'); }
+  catch(e) { startSim(); return; }
+
+  S.ws = ws;
+  const fallback = setTimeout(() => { if (ws.readyState !== 1) { ws.close(); startSim(); } }, 2200);
+
+  ws.onopen = () => { clearTimeout(fallback); setDot('live', '实时连接'); };
+
+  ws.onmessage = ({ data }) => {
+    try { processMsg(JSON.parse(data)); } catch(e) {}
+  };
+
+  ws.onclose = () => {
+    setDot('error', '连接断开');
+    if (!S.simMode) setTimeout(startSim, 1500);
+  };
+
+  ws.onerror = () => { ws.close(); };
+}
+
+/* ============================================================
+   Process incoming message (same shape for WS & sim)
+============================================================ */
+function processMsg(d) {
+  if (d.type === 'initial_state' || d.type === 'demand_update') {
+    S.totalDemands = d.total_demands;
+    S.buyers = d.buyers;
+  }
+  if (d.type === 'demand_update') {
+    S.updateCount++;
+    renderPie();
+    renderBuyers();
+    renderStats();
+    highlightBuyer(d.buyer_id);
+    addFeedRow(d);
+    updateLastTime();
+    if (d.is_urgent) triggerAlert(d);
+  } else if (d.type === 'initial_state') {
+    renderPie();
+    renderBuyers();
+    renderStats();
+  }
+}
+
+/* ============================================================
+   Simulation mode — runs when WS unavailable
+============================================================ */
+const SIM_BUYERS = [
+  { id:'A', name:'港兴水产', demands:{ '金枪鱼':300, '三文鱼':200, '鲈鱼':150 } },
+  { id:'B', name:'鲜源海鲜', demands:{ '金枪鱼':150, '虾':400,    '鲈鱼':100 } },
+  { id:'C', name:'蓝海贸易', demands:{ '螃蟹':250,   '龙虾':100,  '三文鱼':300 } },
+  { id:'D', name:'渔港直供', demands:{ '金枪鱼':200, '虾':200,    '螃蟹':150 } },
+];
+
+function calcTotals(buyers) {
+  const t = {};
+  buyers.forEach(b => Object.entries(b.demands).forEach(([f,v]) => { t[f] = (t[f]||0)+v; }));
+  return t;
+}
+function toBuyerSummaries(buyers) {
+  return buyers.map(b => ({ id:b.id, name:b.name, total:Object.values(b.demands).reduce((a,v)=>a+v,0), demands:{...b.demands} }));
+}
+
+let _simBuyers = SIM_BUYERS.map(b => ({ ...b, demands:{...b.demands} }));
+
+function startSim() {
+  if (S.simMode) return;
+  S.simMode = true;
+  setDot('sim', '模拟数据');
+  S.buyers = toBuyerSummaries(_simBuyers);
+  S.totalDemands = calcTotals(_simBuyers);
+  renderPie(); renderBuyers(); renderStats();
+
+  // push an update every 3-5 s
+  function tick() {
+    const b     = _simBuyers[Math.floor(Math.random() * _simBuyers.length)];
+    const fish  = Object.keys(b.demands)[Math.floor(Math.random() * Object.keys(b.demands).length)];
+    const old   = b.demands[fish];
+    const delta = Math.floor(Math.random() * 160) - 55;
+    b.demands[fish] = Math.max(0, old + delta);
+    const change = b.demands[fish] - old;
+
+    const isUrgent = Math.random() < 0.18;
+    const premium  = isUrgent ? [5,10,15,20][Math.floor(Math.random()*4)] : 0;
+
+    S.buyers = toBuyerSummaries(_simBuyers);
+    S.totalDemands = calcTotals(_simBuyers);
+
+    processMsg({
+      type:'demand_update',
+      buyer_id:   b.id,
+      buyer_name: b.name,
+      fish_type:  fish,
+      new_amount: b.demands[fish],
+      change,
+      is_urgent:  isUrgent,
+      premium,
+      total_demands: S.totalDemands,
+      buyers: S.buyers,
+      timestamp: new Date().toISOString(),
+    });
+
+    setTimeout(tick, 3000 + Math.random() * 2200);
+  }
+  setTimeout(tick, 1200);
+}
+
+/* ============================================================
+   Pie chart
+============================================================ */
+const PIE_COLORS = ['#0096c7','#48cae4','#00b4d8','#0077b6','#90e0ef','#ade8f4','#ffd60a','#023e8a'];
+let pieChart = null;
+
+function renderPie() {
+  const labels = Object.keys(S.totalDemands);
+  const values = Object.values(S.totalDemands);
+  const total  = values.reduce((a,v)=>a+v, 0);
+
+  document.getElementById('ct-val').textContent   = total.toLocaleString();
+  document.getElementById('s-total').textContent  = total.toLocaleString();
+
+  if (!pieChart) {
+    const ctx = document.getElementById('pieChart').getContext('2d');
+    pieChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets:[{ data:values, backgroundColor:PIE_COLORS.slice(0,labels.length),
+          borderColor:'rgba(10,22,40,.6)', borderWidth:2, hoverOffset:12 }]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false, cutout:'63%',
+        plugins:{
+          legend:{ position:'bottom', labels:{ color:'#90c5d4', padding:11, font:{size:11}, boxWidth:11 } },
+          tooltip:{ callbacks:{ label:(c)=>` ${c.label}: ${c.parsed.toLocaleString()} 磅 (${((c.parsed/total)*100).toFixed(1)}%)` } }
+        },
+        animation:{ duration:600, easing:'easeInOutQuart' }
+      }
+    });
+  } else {
+    pieChart.data.labels                       = labels;
+    pieChart.data.datasets[0].data             = values;
+    pieChart.data.datasets[0].backgroundColor  = PIE_COLORS.slice(0, labels.length);
+    pieChart.update('active');
+    // flash the whole pie
+    const w = document.getElementById('chart-wrap');
+    w.classList.remove('pie-flash');
+    void w.offsetWidth;
+    w.classList.add('pie-flash');
+  }
+}
+
+/* ============================================================
+   Buyer list
+============================================================ */
+const B_COLORS = { A:'#0096c7', B:'#48cae4', C:'#00b4d8', D:'#0077b6' };
+
+function renderBuyers() {
+  const max = Math.max(...S.buyers.map(b=>b.total), 1);
+  const list = document.getElementById('buyer-list');
+  S.buyers.forEach(b => {
+    const col = B_COLORS[b.id] || '#0096c7';
+    const pct = (b.total / max * 100).toFixed(0);
+    let el = document.getElementById(`bi-${b.id}`);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'buyer-item'; el.id = `bi-${b.id}`;
+      el.innerHTML = `
+        <div class="b-avatar" style="background:${col}22;color:${col};border:1px solid ${col}44">${b.name[0]}</div>
+        <div class="b-info">
+          <div class="b-name">${b.name}</div>
+          <div class="b-bar"><div class="b-fill" id="bf-${b.id}" style="width:${pct}%;background:${col}"></div></div>
+        </div>
+        <div class="b-right">
+          <div class="b-amt" id="ba-${b.id}" style="color:${col}">${b.total.toLocaleString()}</div>
+          <div class="b-unit">磅</div>
+        </div>`;
+      list.appendChild(el);
+    } else {
+      document.getElementById(`ba-${b.id}`).textContent = b.total.toLocaleString();
+      document.getElementById(`bf-${b.id}`).style.width = `${pct}%`;
+    }
+  });
+}
+
+function highlightBuyer(id) {
+  const el = document.getElementById(`bi-${id}`);
+  if (!el) return;
+  el.classList.remove('hi');
+  void el.offsetWidth;
+  el.classList.add('hi');
+}
+
+/* ============================================================
+   Stats strip
+============================================================ */
+function renderStats() {
+  const total = Object.values(S.totalDemands).reduce((a,v)=>a+v, 0);
+  animateNum('s-total',   total);
+  animateNum('s-buyers',  S.buyers.length);
+  animateNum('s-updates', S.updateCount);
+}
+
+function animateNum(id, val) {
+  const el = document.getElementById(id);
+  el.textContent = val.toLocaleString();
+  el.classList.remove('flash-num');
+  void el.offsetWidth;
+  el.classList.add('flash-num');
+}
+
+function updateLastTime() {
+  document.getElementById('last-upd-time').textContent = new Date().toTimeString().slice(0,8);
+}
+
+/* ============================================================
+   Activity feed
+============================================================ */
+function addFeedRow(d) {
+  const feed = document.getElementById('feed');
+  const empty = feed.querySelector('.feed-empty');
+  if (empty) empty.remove();
+
+  const sign  = d.change >= 0 ? '+' : '';
+  const cls   = d.change >= 0 ? 'pos' : 'neg';
+  const badge = d.is_urgent ? `<span class="urgent-tag">🔥 溢价${d.premium}%</span>` : '';
+  const time  = new Date().toTimeString().slice(0,8);
+
+  const el = document.createElement('div');
+  el.className = 'feed-item';
+  el.innerHTML = `
+    <span class="f-time">${time}</span>
+    <span class="f-text">${d.buyer_name} · ${d.fish_type} ${badge}</span>
+    <span class="f-delta ${cls}">${sign}${d.change} 磅</span>`;
+  feed.insertBefore(el, feed.firstChild);
+  while (feed.children.length > 12) feed.removeChild(feed.lastChild);
+}
+
+/* ============================================================
+   Flash alert
+============================================================ */
+let alertTimer = null;
+
+function triggerAlert(d) {
+  document.getElementById('alert-h').textContent = '⚡ 紧急需求提醒';
+  document.getElementById('alert-d').textContent =
+    `${d.buyer_name} 急需 ${d.new_amount} 磅 ${d.fish_type}，溢价 ${d.premium}%！`;
+  const b = document.getElementById('alert-banner');
+  b.classList.remove('flash');
+  void b.offsetWidth;
+  b.classList.add('show','flash');
+  if (alertTimer) clearTimeout(alertTimer);
+  alertTimer = setTimeout(hideAlert, 7000);
+}
+
+function hideAlert() {
+  document.getElementById('alert-banner').classList.remove('show','flash');
+}
+
+/* ============================================================
+   Connection status dot
+============================================================ */
+function setDot(cls, label) {
+  document.getElementById('ws-dot').className   = `ws-dot ${cls}`;
+  document.getElementById('ws-label').textContent = label;
+}
+
+/* ============================================================
+   Module navigation — "一键出海"
+============================================================ */
+function goToSea() {
+  document.getElementById('mod-dashboard').classList.add('hidden');
+  document.getElementById('mod-camera').classList.remove('hidden');
+  startCamera();
+  startGPS();
+}
+
+function returnToDashboard() {
+  document.getElementById('mod-camera').classList.add('hidden');
+  document.getElementById('mod-dashboard').classList.remove('hidden');
+  stopCamera();
+  stopGPS();
+}
+
+/* ============================================================
+   Camera (Module 2)
+============================================================ */
+async function startCamera() {
+  const video    = document.getElementById('cam-video');
+  const status   = document.getElementById('cam-status');
+  const pholder  = document.getElementById('cam-placeholder');
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:'environment', width:{ideal:1280}, height:{ideal:720} },
+      audio: false,
+    });
+    S.camStream  = stream;
+    video.srcObject = stream;
+    video.style.display = 'block';
+    pholder.style.display = 'none';
+    status.textContent = '✅ 相机已开启 · 扫描中…';
+  } catch(e) {
+    status.textContent = `⚠️ 相机不可用（${e.name}）`;
+    video.style.display = 'none';
+    pholder.style.display = 'flex';
+  }
+}
+
+function stopCamera() {
+  if (S.camStream) { S.camStream.getTracks().forEach(t => t.stop()); S.camStream = null; }
+}
+
+/* ============================================================
+   GPS tracking (Module 2)
+============================================================ */
+function startGPS() {
+  if (!navigator.geolocation) {
+    document.getElementById('g-lat').textContent = '不支持';
+    return;
+  }
+  document.getElementById('rec-pill').style.display = 'flex';
+
+  S.gpsWatchId = navigator.geolocation.watchPosition(
+    pos => {
+      const { latitude:lat, longitude:lng, accuracy:acc } = pos.coords;
+      document.getElementById('g-lat').textContent = lat.toFixed(6);
+      document.getElementById('g-lng').textContent = lng.toFixed(6);
+      document.getElementById('g-acc').textContent = `±${acc.toFixed(0)}`;
+
+      const pt = { time: new Date().toTimeString().slice(0,8), lat:lat.toFixed(5), lng:lng.toFixed(5) };
+      S.trackPts.push(pt);
+      document.getElementById('g-pts').textContent = S.trackPts.length;
+
+      const list = document.getElementById('track-list');
+      const ph   = list.querySelector('[style*="color:var(--txt3)"]');
+      if (ph) ph.remove();
+
+      const row = document.createElement('div');
+      row.className = 'track-pt';
+      row.innerHTML = `<span class="track-t">${pt.time}</span><span>${pt.lat}°N, ${pt.lng}°E</span>`;
+      list.insertBefore(row, list.firstChild);
+      while (list.children.length > 10) list.removeChild(list.lastChild);
+    },
+    err => {
+      document.getElementById('g-lat').textContent = '定位失败';
+      document.getElementById('g-lng').textContent = '请允许位置权限';
+    },
+    { enableHighAccuracy:true, maximumAge:5000, timeout:12000 }
+  );
+}
+
+function stopGPS() {
+  if (S.gpsWatchId !== null) { navigator.geolocation.clearWatch(S.gpsWatchId); S.gpsWatchId = null; }
+  document.getElementById('rec-pill').style.display = 'none';
+}
+
+/* ============================================================
+   Boot
+============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  setDot('', '连接中…');
+  connectWS();
+});
+</script>
+</body>
+</html>
