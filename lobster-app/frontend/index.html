@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Halifax Lobster Marketplace</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <!-- Stripe.js for real card collection -->
+  <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body>
+
+<!-- =====================================================================
+     NAV
+====================================================================== -->
+<nav class="nav">
+  <div class="nav__brand">
+    <span class="nav__logo">🦞</span>
+    <span class="nav__title">Halifax Lobster Marketplace</span>
+  </div>
+  <div class="nav__actions" id="navActions">
+    <button class="btn btn--ghost" onclick="showView('login')">Login</button>
+    <button class="btn btn--primary" onclick="showView('register')">Sign Up</button>
+  </div>
+  <div class="nav__user hidden" id="navUser">
+    <span id="navUserName"></span>
+    <span class="badge" id="navUserRole"></span>
+    <button class="btn btn--ghost btn--sm" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<!-- =====================================================================
+     MAIN CONTAINER
+====================================================================== -->
+<main class="container" id="app">
+
+  <!-- ── Landing ──────────────────────────────────────────────────── -->
+  <div id="viewLanding" class="view active">
+    <section class="hero">
+      <div class="hero__content">
+        <h1 class="hero__headline">Trade lobster with confidence</h1>
+        <p class="hero__sub">
+          Built for Halifax harbour — escrow payments, dead-loss protection,
+          and quality bonuses, all in one place.
+        </p>
+        <div class="hero__cta">
+          <button class="btn btn--primary btn--lg" onclick="showView('register')">Get Started</button>
+          <button class="btn btn--outline btn--lg" onclick="showView('login')">Sign In</button>
+        </div>
+      </div>
+      <div class="hero__features">
+        <div class="feature-card">
+          <div class="feature-card__icon">🔒</div>
+          <h3>Escrow Protection</h3>
+          <p>Buyer pays into escrow first. Fisherman sees funds before handing over the catch.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-card__icon">📸</div>
+          <h3>Dead-Loss Adjustment</h3>
+          <p>Upload photos of dead lobsters and auto-deduct the weight before final payment.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-card__icon">⭐</div>
+          <h3>Quality Bonus</h3>
+          <p>Reward exceptional catches with a per-pound bonus — builds trust and loyalty.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ── Login ────────────────────────────────────────────────────── -->
+  <div id="viewLogin" class="view">
+    <div class="auth-card">
+      <h2>Welcome back</h2>
+      <p class="text-muted">Demo accounts: <code>fisher@demo.com</code> / <code>buyer@demo.com</code> — password: <code>demo1234</code></p>
+      <form id="loginForm" class="form" onsubmit="handleLogin(event)">
+        <label class="form__label">Email
+          <input class="form__input" type="email" id="loginEmail" required placeholder="you@example.com" />
+        </label>
+        <label class="form__label">Password
+          <input class="form__input" type="password" id="loginPassword" required placeholder="••••••••" />
+        </label>
+        <div id="loginError" class="alert alert--error hidden"></div>
+        <button class="btn btn--primary btn--full" type="submit">Sign In</button>
+      </form>
+      <p class="text-center text-muted mt-2">No account? <a href="#" onclick="showView('register')">Register</a></p>
+    </div>
+  </div>
+
+  <!-- ── Register ─────────────────────────────────────────────────── -->
+  <div id="viewRegister" class="view">
+    <div class="auth-card">
+      <h2>Create account</h2>
+      <form id="registerForm" class="form" onsubmit="handleRegister(event)">
+        <label class="form__label">Full Name
+          <input class="form__input" type="text" id="regName" required placeholder="James MacLean" />
+        </label>
+        <label class="form__label">Email
+          <input class="form__input" type="email" id="regEmail" required placeholder="you@example.com" />
+        </label>
+        <label class="form__label">Password
+          <input class="form__input" type="password" id="regPassword" required placeholder="Min 6 characters" />
+        </label>
+        <label class="form__label">I am a…
+          <select class="form__input" id="regRole">
+            <option value="fisherman">🎣 Fisherman</option>
+            <option value="buyer">🏪 Buyer / Dealer</option>
+          </select>
+        </label>
+        <div id="registerError" class="alert alert--error hidden"></div>
+        <button class="btn btn--primary btn--full" type="submit">Create Account</button>
+      </form>
+      <p class="text-center text-muted mt-2">Have an account? <a href="#" onclick="showView('login')">Sign In</a></p>
+    </div>
+  </div>
+
+  <!-- ── Dashboard ────────────────────────────────────────────────── -->
+  <div id="viewDashboard" class="view">
+    <div class="dashboard">
+      <header class="dashboard__header">
+        <div>
+          <h2 id="dashTitle">Dashboard</h2>
+          <p class="text-muted" id="dashSub"></p>
+        </div>
+        <button class="btn btn--primary" id="dashActionBtn"></button>
+      </header>
+
+      <!-- Fisherman: create order form (hidden by default) -->
+      <div id="createOrderCard" class="card hidden">
+        <h3 class="card__title">New Order</h3>
+        <form class="form form--inline" id="createOrderForm" onsubmit="handleCreateOrder(event)">
+          <label class="form__label">Buyer
+            <select class="form__input" id="orderBuyerId"></select>
+          </label>
+          <label class="form__label">Grade
+            <select class="form__input" id="orderGrade">
+              <option value="canner">Canner (smallest)</option>
+              <option value="market" selected>Market (standard)</option>
+              <option value="select">Select (premium)</option>
+              <option value="jumbo">Jumbo (largest)</option>
+            </select>
+          </label>
+          <label class="form__label">Weight (lbs)
+            <input class="form__input" type="number" id="orderWeight" step="0.1" min="0.1" required placeholder="100" />
+          </label>
+          <label class="form__label">Price / lb (CAD $)
+            <input class="form__input" type="number" id="orderPrice" step="0.01" min="0.01" required placeholder="8.50" />
+          </label>
+          <label class="form__label">Notes
+            <input class="form__input" type="text" id="orderNotes" placeholder="Optional notes…" />
+          </label>
+          <div id="createOrderError" class="alert alert--error hidden"></div>
+          <button class="btn btn--primary" type="submit">Create Order</button>
+          <button class="btn btn--ghost" type="button" onclick="toggleCreateOrder(false)">Cancel</button>
+        </form>
+      </div>
+
+      <!-- Orders list -->
+      <div id="ordersList" class="orders-grid"></div>
+    </div>
+  </div>
+
+  <!-- ── Order Detail / Payment Panel ─────────────────────────────── -->
+  <div id="viewOrderDetail" class="view">
+    <div class="order-detail">
+      <button class="btn btn--ghost btn--sm mb-2" onclick="showView('dashboard')">← Back to Dashboard</button>
+      <div id="orderDetailContent"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- =====================================================================
+     MODALS
+====================================================================== -->
+
+<!-- Dead-Loss Modal -->
+<div id="modalDeadLoss" class="modal hidden">
+  <div class="modal__overlay" onclick="closeModal('modalDeadLoss')"></div>
+  <div class="modal__box">
+    <button class="modal__close" onclick="closeModal('modalDeadLoss')">✕</button>
+    <h3>📸 Dead-Loss Adjustment</h3>
+    <p class="text-muted">Upload photos of dead/cull lobsters and enter their total weight. The amount will be deducted from your payment.</p>
+    <form class="form" id="deadLossForm" onsubmit="handleDeadLoss(event)" enctype="multipart/form-data">
+      <label class="form__label">Dead Weight (lbs)
+        <input class="form__input" type="number" id="dlWeight" step="0.01" min="0" required placeholder="e.g. 2.5" />
+      </label>
+      <label class="form__label">Photos of Dead Lobsters
+        <div class="upload-zone" id="dlUploadZone" onclick="document.getElementById('dlPhotos').click()">
+          <span>📷 Click to upload photos (optional)</span>
+          <input type="file" id="dlPhotos" name="photos" accept="image/*" multiple class="hidden" onchange="previewPhotos(this)" />
+        </div>
+        <div id="dlPhotoPreview" class="photo-preview"></div>
+      </label>
+      <label class="form__label">Notes
+        <input class="form__input" type="text" id="dlNotes" placeholder="e.g. Found 3 dead on arrival" />
+      </label>
+      <div id="dlError" class="alert alert--error hidden"></div>
+      <div class="modal__actions">
+        <button class="btn btn--danger" type="submit">Apply Deduction</button>
+        <button class="btn btn--ghost" type="button" onclick="closeModal('modalDeadLoss')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Quality Bonus Modal -->
+<div id="modalBonus" class="modal hidden">
+  <div class="modal__overlay" onclick="closeModal('modalBonus')"></div>
+  <div class="modal__box">
+    <button class="modal__close" onclick="closeModal('modalBonus')">✕</button>
+    <h3>⭐ Quality Bonus</h3>
+    <p class="text-muted">Reward the fisherman for exceptional quality. Enter an extra amount per pound.</p>
+    <form class="form" id="bonusForm" onsubmit="handleBonus(event)">
+      <label class="form__label">Bonus per lb (CAD $)
+        <input class="form__input" type="number" id="bonusPerLb" step="0.01" min="0" required placeholder="e.g. 0.50" />
+      </label>
+      <label class="form__label">Notes
+        <input class="form__input" type="text" id="bonusNotes" placeholder="e.g. Exceptional size and colour" />
+      </label>
+      <div id="bonusPreview" class="bonus-preview hidden"></div>
+      <div id="bonusError" class="alert alert--error hidden"></div>
+      <div class="modal__actions">
+        <button class="btn btn--success" type="submit">Add Bonus</button>
+        <button class="btn btn--ghost" type="button" onclick="closeModal('modalBonus')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Escrow / Payment Modal -->
+<div id="modalEscrow" class="modal hidden">
+  <div class="modal__overlay" onclick="closeModal('modalEscrow')"></div>
+  <div class="modal__box">
+    <button class="modal__close" onclick="closeModal('modalEscrow')">✕</button>
+    <h3>🔒 Fund Escrow</h3>
+    <p class="text-muted">Your payment is held securely in escrow. The fisherman receives funds only after you confirm delivery.</p>
+    <div id="escrowAmountDisplay" class="amount-display"></div>
+    <div id="escrowStripeElement">
+      <!-- Stripe card element injected here in real mode -->
+      <div class="mock-payment-notice">
+        <div class="mock-badge">🧪 Demo / Test Mode</div>
+        <p>No real Stripe key is configured. In production this area shows Stripe's card form.</p>
+        <p>Click <strong>Confirm Escrow</strong> to simulate a successful hold.</p>
+      </div>
+    </div>
+    <div id="escrowError" class="alert alert--error hidden"></div>
+    <div class="modal__actions">
+      <button class="btn btn--primary" id="escrowConfirmBtn" onclick="handleEscrowConfirm()">🔒 Confirm Escrow</button>
+      <button class="btn btn--ghost" type="button" onclick="closeModal('modalEscrow')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
