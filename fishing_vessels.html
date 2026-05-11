@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eastern Passage Fleet Tracker</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:    #0a1628;
+      --dark:    #0d1f3c;
+      --panel:   #112040;
+      --accent:  #1a9fd4;
+      --accent2: #0ecf8e;
+      --warn:    #f5a623;
+      --danger:  #e74c3c;
+      --text:    #e2eaf5;
+      --muted:   #7a96b8;
+      --border:  rgba(26,159,212,0.25);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--navy);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* ── TOP BAR ───────────────────────────────────────── */
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 60px;
+      background: var(--dark);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 1000;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .brand-icon { font-size: 1.5rem; }
+    .brand span { color: var(--accent); }
+
+    .header-stats {
+      display: flex;
+      gap: 28px;
+    }
+    .stat-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .stat-chip strong {
+      font-size: 1.1rem;
+      color: var(--text);
+      letter-spacing: 0;
+    }
+    .stat-chip strong.green  { color: var(--accent2); }
+    .stat-chip strong.yellow { color: var(--warn); }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent2);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent2);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(1.4); }
+    }
+
+    /* ── MAIN LAYOUT ───────────────────────────────────── */
+    .layout {
+      display: flex;
+      height: calc(100vh - 60px);
+      margin-top: 60px;
+    }
+
+    /* ── VESSEL LIST PANEL ─────────────────────────────── */
+    .vessel-panel {
+      width: 260px;
+      min-width: 220px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 16px 10px;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .vessel-list {
+      overflow-y: auto;
+      flex: 1;
+    }
+    .vessel-list::-webkit-scrollbar { width: 4px; }
+    .vessel-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .vessel-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer;
+      transition: background 0.18s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .vessel-item:hover { background: rgba(26,159,212,0.08); }
+    .vessel-item.active { background: rgba(26,159,212,0.15); border-left: 3px solid var(--accent); }
+
+    .vessel-avatar {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .vessel-meta { flex: 1; min-width: 0; }
+    .vessel-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .vessel-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-dot.active   { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+    .status-dot.docked   { background: var(--warn); }
+    .status-dot.transit  { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+    /* ── MAP ───────────────────────────────────────────── */
+    #map {
+      flex: 1;
+      background: var(--navy);
+      position: relative;
+    }
+
+    /* Leaflet dark override */
+    .leaflet-tile { filter: brightness(0.72) saturate(0.6) hue-rotate(180deg); }
+    .leaflet-control-attribution { display: none; }
+    .leaflet-control-zoom a { background: var(--panel) !important; color: var(--text) !important; border-color: var(--border) !important; }
+
+    /* Custom vessel icon pulse rings */
+    .vessel-pulse-ring {
+      border-radius: 50%;
+      border: 2px solid;
+      animation: ring-pulse 2s ease-out infinite;
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    @keyframes ring-pulse {
+      0%   { width: 14px; height: 14px; opacity: 0.9; }
+      100% { width: 48px; height: 48px; opacity: 0; }
+    }
+
+    /* ── SIDEBAR / CATCH ESTIMATOR ─────────────────────── */
+    .sidebar {
+      width: 360px;
+      min-width: 320px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.3s ease;
+    }
+    .sidebar.hidden { transform: translateX(100%); display: none; }
+
+    .sidebar-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .sidebar-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .sidebar-subtitle {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+    .close-btn:hover { color: var(--text); }
+
+    .sidebar-body {
+      overflow-y: auto;
+      flex: 1;
+      padding: 20px;
+    }
+    .sidebar-body::-webkit-scrollbar { width: 4px; }
+    .sidebar-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* vessel info card */
+    .vessel-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .vessel-card-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+    .vessel-card-row:last-child { margin-bottom: 0; }
+    .vc-label { color: var(--muted); }
+    .vc-value { font-weight: 600; }
+
+    /* estimator inputs */
+    .section-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-label {
+      display: block;
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .form-control {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 0.86rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-control:focus { border-color: var(--accent); }
+    select.form-control option { background: var(--dark); }
+
+    .range-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .range-val {
+      font-size: 0.85rem;
+      font-weight: 600;
+      min-width: 50px;
+      text-align: right;
+      color: var(--accent);
+    }
+
+    /* estimate result */
+    .estimate-card {
+      background: linear-gradient(135deg, rgba(26,159,212,0.12), rgba(14,207,142,0.08));
+      border: 1px solid rgba(14,207,142,0.3);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 20px 0 16px;
+      text-align: center;
+    }
+    .estimate-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .estimate-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--accent2);
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    .estimate-breakdown {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .breakdown-rows {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 14px;
+      font-size: 0.8rem;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .breakdown-row:last-child { border-bottom: none; }
+    .bd-label { color: var(--muted); }
+    .bd-value { font-weight: 600; }
+
+    .calc-btn {
+      width: 100%;
+      padding: 11px;
+      background: linear-gradient(90deg, var(--accent), #1575a0);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .calc-btn:hover { opacity: 0.88; }
+    .calc-btn:active { transform: scale(0.98); }
+
+    /* history */
+    .history-entry {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 0.79rem;
+    }
+    .history-vessel { font-weight: 600; }
+    .history-value { color: var(--accent2); font-weight: 700; }
+    .history-time { color: var(--muted); font-size: 0.7rem; margin-top: 1px; }
+
+    /* empty state */
+    .empty-sidebar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      gap: 12px;
+      padding: 40px;
+    }
+    .empty-sidebar .empty-icon { font-size: 3rem; }
+
+    /* ── TOOLTIP ───────────────────────────────────────── */
+    .leaflet-popup-content-wrapper {
+      background: var(--panel) !important;
+      border: 1px solid var(--border) !important;
+      color: var(--text) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
+    }
+    .leaflet-popup-tip { background: var(--panel) !important; }
+    .popup-content { font-family: 'Segoe UI', sans-serif; min-width: 180px; }
+    .popup-name { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .popup-row { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 3px; }
+    .popup-row .pl { color: var(--muted); }
+    .popup-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 7px;
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .popup-btn:hover { background: #1575a0; }
+
+    /* ── FOOTER / STATUS BAR ───────────────────────────── */
+    .status-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 28px;
+      background: var(--dark);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 24px;
+      font-size: 0.68rem;
+      color: var(--muted);
+      z-index: 1000;
+    }
+    .status-item { display: flex; align-items: center; gap: 5px; }
+    .status-dot-sm {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--accent2);
+    }
+
+    @media (max-width: 900px) {
+      .vessel-panel { display: none; }
+      .sidebar { width: 320px; min-width: 280px; }
+      .header-stats { display: none; }
+    }
+    @media (max-width: 640px) {
+      .sidebar { width: 100vw; position: fixed; top: 60px; right: 0; bottom: 28px; z-index: 900; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────── -->
+<header>
+  <div class="brand">
+    <span class="brand-icon">⚓</span>
+    Eastern Passage <span>&nbsp;Fleet Tracker</span>
+  </div>
+
+  <div class="header-stats">
+    <div class="stat-chip">
+      <strong id="stat-active" class="green">0</strong>
+      Active
+    </div>
+    <div class="stat-chip">
+      <strong id="stat-docked" class="yellow">0</strong>
+      Docked
+    </div>
+    <div class="stat-chip">
+      <strong id="stat-total">0</strong>
+      Total Vessels
+    </div>
+    <div class="stat-chip">
+      <strong id="stat-value" class="green">—</strong>
+      Est. Fleet Value
+    </div>
+  </div>
+
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    LIVE
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ─────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- Left: vessel list -->
+  <aside class="vessel-panel">
+    <div class="panel-header">
+      <span>Vessels</span>
+      <span id="vessel-count">—</span>
+    </div>
+    <div class="vessel-list" id="vessel-list"></div>
+  </aside>
+
+  <!-- Centre: map -->
+  <div id="map"></div>
+
+  <!-- Right: Catch Value Estimator -->
+  <aside class="sidebar hidden" id="sidebar">
+    <div class="sidebar-header">
+      <div>
+        <div class="sidebar-title" id="sb-title">Catch Value Estimator</div>
+        <div class="sidebar-subtitle" id="sb-subtitle">Select a vessel to begin</div>
+      </div>
+      <button class="close-btn" id="sidebar-close" title="Close">✕</button>
+    </div>
+    <div class="sidebar-body" id="sidebar-body">
+      <div class="empty-sidebar">
+        <div class="empty-icon">🎣</div>
+        <p>Click a vessel on the map or in the list to open the Catch Value Estimator.</p>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- ── STATUS BAR ──────────────────────────────────────── -->
+<div class="status-bar">
+  <span class="status-item"><span class="status-dot-sm"></span> Data feed: Mock AIS</span>
+  <span class="status-item">Region: Eastern Passage, NS, Canada</span>
+  <span class="status-item">Updated: <span id="last-update">—</span></span>
+  <span style="margin-left:auto">Coordinates: 44.62°N, 63.43°W</span>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   MOCK DATA
+   Eastern Passage, Nova Scotia centred near 44.623, -63.431
+   ════════════════════════════════════════════════════════ */
+const VESSELS = [
+  {
+    id: 'v1',
+    name: 'Silver Dorsal',
+    registration: 'EP-1042',
+    type: 'Longliner',
+    captain: 'James MacNeil',
+    lat: 44.6310, lng: -63.4180,
+    status: 'active',
+    speed: '5.2 kn',
+    heading: '118°',
+    depth: '38 m',
+    hoursOut: 14,
+    targetSpecies: 'Atlantic Halibut',
+    color: '#1a9fd4',
+    icon: '🚢'
+  },
+  {
+    id: 'v2',
+    name: 'Cape Fortune',
+    registration: 'EP-0871',
+    type: 'Dragger',
+    captain: 'Sandra Leblanc',
+    lat: 44.6240, lng: -63.4450,
+    status: 'active',
+    speed: '3.8 kn',
+    heading: '205°',
+    depth: '52 m',
+    hoursOut: 22,
+    targetSpecies: 'Groundfish',
+    color: '#0ecf8e',
+    icon: '⛵'
+  },
+  {
+    id: 'v3',
+    name: 'North Star II',
+    registration: 'EP-2215',
+    type: 'Lobster Boat',
+    captain: 'Robert Chisholm',
+    lat: 44.6190, lng: -63.4050,
+    status: 'active',
+    speed: '4.1 kn',
+    heading: '77°',
+    depth: '18 m',
+    hoursOut: 9,
+    targetSpecies: 'American Lobster',
+    color: '#f5a623',
+    icon: '🛥️'
+  },
+  {
+    id: 'v4',
+    name: 'Eastern Promise',
+    registration: 'EP-0334',
+    type: 'Trawler',
+    captain: 'Margaret Pelham',
+    lat: 44.6350, lng: -63.4350,
+    status: 'transit',
+    speed: '7.6 kn',
+    heading: '290°',
+    depth: '—',
+    hoursOut: 5,
+    targetSpecies: 'Atlantic Cod',
+    color: '#a855f7',
+    icon: '🚤'
+  },
+  {
+    id: 'v5',
+    name: 'Harbour Light',
+    registration: 'EP-0558',
+    type: 'Crab Boat',
+    captain: 'Danny Boutilier',
+    lat: 44.6280, lng: -63.4280,
+    status: 'docked',
+    speed: '0.0 kn',
+    heading: '—',
+    depth: '—',
+    hoursOut: 0,
+    targetSpecies: 'Snow Crab',
+    color: '#f56565',
+    icon: '⚓'
+  },
+  {
+    id: 'v6',
+    name: 'Tidal Wave',
+    registration: 'EP-1881',
+    type: 'Longliner',
+    captain: 'Bev Cormier',
+    lat: 44.6155, lng: -63.4390,
+    status: 'active',
+    speed: '4.9 kn',
+    heading: '155°',
+    depth: '44 m',
+    hoursOut: 18,
+    targetSpecies: 'Swordfish',
+    color: '#38bdf8',
+    icon: '🚢'
+  },
+  {
+    id: 'v7',
+    name: 'Lady Patricia',
+    registration: 'EP-3001',
+    type: 'Lobster Boat',
+    captain: 'Frank Myatt',
+    lat: 44.6400, lng: -63.4100,
+    status: 'docked',
+    speed: '0.0 kn',
+    heading: '—',
+    depth: '—',
+    hoursOut: 0,
+    targetSpecies: 'American Lobster',
+    color: '#f59e0b',
+    icon: '🛥️'
+  }
+];
+
+/* ────────────────────────────────────────────────────────
+   PRICE TABLE  (CAD per kg — approximate market rates)
+   ──────────────────────────────────────────────────────── */
+const PRICES = {
+  'Atlantic Halibut':  { min: 18, max: 26 },
+  'Atlantic Cod':      { min: 5,  max: 9  },
+  'American Lobster':  { min: 28, max: 45 },
+  'Snow Crab':         { min: 12, max: 22 },
+  'Groundfish':        { min: 4,  max: 8  },
+  'Swordfish':         { min: 14, max: 20 },
+  'Atlantic Mackerel': { min: 2,  max: 4  },
+  'Haddock':           { min: 6,  max: 11 },
+};
+
+const VESSEL_TYPES = Object.keys(PRICES);
+
+/* ════════════════════════════════════════════════════════
+   MAP INIT
+   ════════════════════════════════════════════════════════ */
+const map = L.map('map', {
+  center: [44.625, -63.430],
+  zoom: 13,
+  zoomControl: true
+});
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+/* ────────────────────────────────────────────────────────
+   CUSTOM VESSEL MARKER
+   ──────────────────────────────────────────────────────── */
+function createVesselIcon(vessel) {
+  const pulseColor = vessel.status === 'active' ? '#0ecf8e'
+                   : vessel.status === 'transit' ? '#1a9fd4'
+                   : '#f5a623';
+  const bgOpacity = vessel.status === 'docked' ? '0.55' : '0.85';
+  const html = `
+    <div style="position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;">
+      ${vessel.status !== 'docked' ? `
+        <div style="
+          position:absolute;top:50%;left:50%;
+          transform:translate(-50%,-50%);
+          width:40px;height:40px;
+          border-radius:50%;
+          border:2px solid ${pulseColor};
+          animation:ring-pulse 2s ease-out infinite;
+          pointer-events:none;
+        "></div>` : ''}
+      <div style="
+        width:34px;height:34px;
+        border-radius:50%;
+        background:${vessel.color};
+        opacity:${bgOpacity};
+        border:2.5px solid white;
+        display:flex;align-items:center;justify-content:center;
+        font-size:14px;
+        box-shadow:0 2px 10px rgba(0,0,0,0.5);
+        cursor:pointer;
+      ">${vessel.icon}</div>
+    </div>`;
+  return L.divIcon({ html, className: '', iconSize: [40, 40], iconAnchor: [20, 20], popupAnchor: [0, -22] });
+}
+
+/* ────────────────────────────────────────────────────────
+   RENDER VESSELS ON MAP & LIST
+   ──────────────────────────────────────────────────────── */
+const markerMap = {};
+const listContainer = document.getElementById('vessel-list');
+
+let activeVesselId = null;
+
+function formatStatus(s) {
+  return s === 'active' ? 'Fishing' : s === 'transit' ? 'In Transit' : 'Docked';
+}
+function statusClass(s) {
+  return s === 'active' ? 'active' : s === 'transit' ? 'transit' : 'docked';
+}
+
+VESSELS.forEach(v => {
+  // Map marker
+  const marker = L.marker([v.lat, v.lng], { icon: createVesselIcon(v) }).addTo(map);
+  marker.bindPopup(buildPopupHTML(v), { maxWidth: 240 });
+  marker.on('click', () => openSidebar(v));
+  markerMap[v.id] = marker;
+
+  // Left panel list item
+  const item = document.createElement('div');
+  item.className = 'vessel-item';
+  item.id = `list-${v.id}`;
+  item.innerHTML = `
+    <div class="vessel-avatar" style="background:${v.color}22;color:${v.color}">${v.icon}</div>
+    <div class="vessel-meta">
+      <div class="vessel-name">${v.name}</div>
+      <div class="vessel-sub">${v.type} · ${formatStatus(v.status)}</div>
+    </div>
+    <div class="status-dot ${statusClass(v.status)}"></div>`;
+  item.addEventListener('click', () => {
+    map.setView([v.lat, v.lng], 14, { animate: true });
+    openSidebar(v);
+    markerMap[v.id].openPopup();
+  });
+  listContainer.appendChild(item);
+});
+
+/* ────────────────────────────────────────────────────────
+   HEADER STATS
+   ──────────────────────────────────────────────────────── */
+const activeCount = VESSELS.filter(v => v.status === 'active').length;
+const dockedCount = VESSELS.filter(v => v.status === 'docked').length;
+document.getElementById('stat-active').textContent = activeCount;
+document.getElementById('stat-docked').textContent = dockedCount;
+document.getElementById('stat-total').textContent = VESSELS.length;
+document.getElementById('vessel-count').textContent = VESSELS.length;
+
+/* rough fleet estimate */
+const fleetEst = VESSELS.reduce((sum, v) => {
+  const p = PRICES[v.targetSpecies] || { min: 5, max: 10 };
+  const midPrice = (p.min + p.max) / 2;
+  const kgEst = v.status !== 'docked' ? v.hoursOut * 18 : 0;
+  return sum + midPrice * kgEst;
+}, 0);
+document.getElementById('stat-value').textContent =
+  '$' + (fleetEst / 1000).toFixed(0) + 'k';
+
+document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+
+/* ════════════════════════════════════════════════════════
+   POPUP HTML
+   ════════════════════════════════════════════════════════ */
+function buildPopupHTML(v) {
+  return `<div class="popup-content">
+    <div class="popup-name">${v.icon} ${v.name}</div>
+    <div class="popup-row"><span class="pl">Reg.</span><span>${v.registration}</span></div>
+    <div class="popup-row"><span class="pl">Type</span><span>${v.type}</span></div>
+    <div class="popup-row"><span class="pl">Status</span><span>${formatStatus(v.status)}</span></div>
+    <div class="popup-row"><span class="pl">Speed</span><span>${v.speed}</span></div>
+    <div class="popup-row"><span class="pl">Target</span><span>${v.targetSpecies}</span></div>
+    <div class="popup-row"><span class="pl">Captain</span><span>${v.captain}</span></div>
+    <button class="popup-btn" onclick="openSidebarById('${v.id}')">Open Catch Estimator →</button>
+  </div>`;
+}
+
+/* ════════════════════════════════════════════════════════
+   SIDEBAR / CATCH VALUE ESTIMATOR
+   ════════════════════════════════════════════════════════ */
+const sidebar = document.getElementById('sidebar');
+const sidebarClose = document.getElementById('sidebar-close');
+const sbTitle = document.getElementById('sb-title');
+const sbSubtitle = document.getElementById('sb-subtitle');
+const sbBody = document.getElementById('sidebar-body');
+
+sidebarClose.addEventListener('click', () => {
+  sidebar.classList.add('hidden');
+  if (activeVesselId) {
+    document.getElementById(`list-${activeVesselId}`)?.classList.remove('active');
+    activeVesselId = null;
+  }
+});
+
+function openSidebarById(id) {
+  const v = VESSELS.find(x => x.id === id);
+  if (v) openSidebar(v);
+}
+window.openSidebarById = openSidebarById;
+
+const estimateHistory = [];
+
+function openSidebar(v) {
+  if (activeVesselId && activeVesselId !== v.id) {
+    document.getElementById(`list-${activeVesselId}`)?.classList.remove('active');
+  }
+  activeVesselId = v.id;
+  document.getElementById(`list-${v.id}`)?.classList.add('active');
+
+  sidebar.classList.remove('hidden');
+  sbTitle.textContent = v.name;
+  sbSubtitle.textContent = `${v.type} · ${v.registration}`;
+
+  const price = PRICES[v.targetSpecies] || { min: 5, max: 10 };
+  const defaultKg = Math.max(0, v.hoursOut * 18);
+  const defaultFuel = Math.round(v.hoursOut * 12);
+
+  sbBody.innerHTML = buildEstimatorHTML(v, price, defaultKg, defaultFuel);
+  bindEstimatorEvents(v, price);
+  updateEstimate(v, price);
+}
+
+function buildEstimatorHTML(v, price, defaultKg, defaultFuel) {
+  const priceOptions = Object.keys(PRICES).map(k =>
+    `<option value="${k}" ${k === v.targetSpecies ? 'selected' : ''}>${k}</option>`
+  ).join('');
+
+  return `
+    <!-- Vessel card -->
+    <div class="vessel-card">
+      <div class="vessel-card-row">
+        <span class="vc-label">Captain</span>
+        <span class="vc-value">${v.captain}</span>
+      </div>
+      <div class="vessel-card-row">
+        <span class="vc-label">Status</span>
+        <span class="vc-value" style="color:${v.status === 'active' ? 'var(--accent2)' : v.status === 'transit' ? 'var(--accent)' : 'var(--warn)'}">${formatStatus(v.status)}</span>
+      </div>
+      <div class="vessel-card-row">
+        <span class="vc-label">Speed</span>
+        <span class="vc-value">${v.speed}</span>
+      </div>
+      <div class="vessel-card-row">
+        <span class="vc-label">Depth</span>
+        <span class="vc-value">${v.depth}</span>
+      </div>
+      <div class="vessel-card-row">
+        <span class="vc-label">Hours Out</span>
+        <span class="vc-value">${v.hoursOut} hrs</span>
+      </div>
+      <div class="vessel-card-row">
+        <span class="vc-label">Position</span>
+        <span class="vc-value">${v.lat.toFixed(4)}°N, ${Math.abs(v.lng).toFixed(4)}°W</span>
+      </div>
+    </div>
+
+    <!-- Estimator inputs -->
+    <div class="section-title">Catch Parameters</div>
+
+    <div class="form-group">
+      <label class="form-label">Target Species</label>
+      <select class="form-control" id="est-species">${priceOptions}</select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Estimated Catch Weight (kg)
+        <span style="float:right;color:var(--accent)" id="kg-display">${defaultKg} kg</span>
+      </label>
+      <div class="range-group">
+        <input type="range" id="est-kg" min="0" max="2000" step="10" value="${defaultKg}" />
+        <span class="range-val" id="kg-val">${defaultKg}</span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Market Quality</label>
+      <select class="form-control" id="est-quality">
+        <option value="1.15">Premium (Grade A+)</option>
+        <option value="1.0" selected>Standard (Grade A)</option>
+        <option value="0.82">Mixed (Grade B)</option>
+        <option value="0.65">Processing Grade</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Price Scenario</label>
+      <select class="form-control" id="est-scenario">
+        <option value="mid" selected>Mid-market</option>
+        <option value="high">Strong market</option>
+        <option value="low">Soft market</option>
+      </select>
+    </div>
+
+    <div class="section-title">Operating Costs</div>
+
+    <div class="form-group">
+      <label class="form-label">Fuel Used (L)
+        <span style="float:right;color:var(--warn)" id="fuel-display">${defaultFuel} L</span>
+      </label>
+      <div class="range-group">
+        <input type="range" id="est-fuel" min="0" max="800" step="10" value="${defaultFuel}" />
+        <span class="range-val" id="fuel-val">${defaultFuel}</span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Crew Share (%)</label>
+      <select class="form-control" id="est-crew">
+        <option value="0.35">35% – 3 crew</option>
+        <option value="0.42" selected>42% – 4 crew</option>
+        <option value="0.50">50% – 5 crew</option>
+        <option value="0.58">58% – 6 crew</option>
+      </select>
+    </div>
+
+    <!-- Result -->
+    <div class="estimate-card">
+      <div class="estimate-label">Estimated Net Revenue</div>
+      <div class="estimate-value" id="est-result">$0</div>
+      <div class="estimate-breakdown" id="est-breakdown">—</div>
+    </div>
+
+    <div class="breakdown-rows" id="bd-rows"></div>
+
+    <button class="calc-btn" id="log-btn">Log This Estimate</button>
+
+    ${estimateHistory.length > 0 ? buildHistoryHTML() : ''}
+  `;
+}
+
+function buildHistoryHTML() {
+  if (!estimateHistory.length) return '';
+  return `
+    <div class="section-title" style="margin-top:20px">Recent Estimates</div>
+    ${estimateHistory.slice(-4).reverse().map(h => `
+      <div class="history-entry">
+        <div>
+          <div class="history-vessel">${h.vessel}</div>
+          <div class="history-time">${h.time}</div>
+        </div>
+        <div class="history-value">${h.value}</div>
+      </div>
+    `).join('')}
+  `;
+}
+
+function bindEstimatorEvents(v, price) {
+  const kgSlider    = document.getElementById('est-kg');
+  const fuelSlider  = document.getElementById('est-fuel');
+  const speciesSel  = document.getElementById('est-species');
+  const qualitySel  = document.getElementById('est-quality');
+  const scenarioSel = document.getElementById('est-scenario');
+  const crewSel     = document.getElementById('est-crew');
+  const logBtn      = document.getElementById('log-btn');
+
+  function getCurrentPrice() {
+    const sp = speciesSel.value;
+    return PRICES[sp] || { min: 5, max: 10 };
+  }
+
+  function refresh() {
+    const val = kgSlider.value;
+    const fuel = fuelSlider.value;
+    document.getElementById('kg-val').textContent = val;
+    document.getElementById('kg-display').textContent = val + ' kg';
+    document.getElementById('fuel-val').textContent = fuel;
+    document.getElementById('fuel-display').textContent = fuel + ' L';
+    updateEstimate(v, getCurrentPrice());
+  }
+
+  kgSlider.addEventListener('input', refresh);
+  fuelSlider.addEventListener('input', refresh);
+  speciesSel.addEventListener('change', refresh);
+  qualitySel.addEventListener('change', refresh);
+  scenarioSel.addEventListener('change', refresh);
+  crewSel.addEventListener('change', refresh);
+
+  logBtn.addEventListener('click', () => {
+    const result = document.getElementById('est-result').textContent;
+    estimateHistory.push({
+      vessel: v.name,
+      value: result,
+      time: new Date().toLocaleTimeString()
+    });
+    logBtn.textContent = '✓ Logged!';
+    logBtn.style.background = 'linear-gradient(90deg, var(--accent2), #0a9e6a)';
+    setTimeout(() => {
+      logBtn.textContent = 'Log This Estimate';
+      logBtn.style.background = '';
+    }, 2000);
+    // re-render history section
+    const existing = sbBody.querySelector('.section-title:last-of-type');
+    if (existing && existing.textContent.trim().startsWith('Recent')) {
+      existing.nextElementSibling && existing.remove();
+    }
+    const histHtml = buildHistoryHTML();
+    if (histHtml) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = histHtml;
+      sbBody.appendChild(tmp.firstElementChild);
+      sbBody.appendChild(tmp.lastElementChild);
+    }
+  });
+}
+
+function updateEstimate(v, price) {
+  const kgSlider    = document.getElementById('est-kg');
+  const fuelSlider  = document.getElementById('est-fuel');
+  const qualitySel  = document.getElementById('est-quality');
+  const scenarioSel = document.getElementById('est-scenario');
+  const crewSel     = document.getElementById('est-crew');
+  if (!kgSlider) return;
+
+  const kg         = parseFloat(kgSlider.value) || 0;
+  const fuelL      = parseFloat(fuelSlider.value) || 0;
+  const quality    = parseFloat(qualitySel.value);
+  const scenario   = scenarioSel.value;
+  const crewShare  = parseFloat(crewSel.value);
+
+  const basePrice  = scenario === 'high' ? price.max
+                   : scenario === 'low'  ? price.min
+                   : (price.min + price.max) / 2;
+
+  const grossRevenue = kg * basePrice * quality;
+  const fuelCost     = fuelL * 1.72;         // ~$1.72/L marine diesel
+  const crewCost     = grossRevenue * crewShare;
+  const dockFees     = 85 + kg * 0.04;       // flat + weight-based
+  const iceCost      = kg * 0.12;
+  const totalCost    = fuelCost + crewCost + dockFees + iceCost;
+  const netRevenue   = grossRevenue - totalCost;
+
+  const fmt = n => '$' + Math.max(0, Math.round(n)).toLocaleString();
+
+  document.getElementById('est-result').textContent = fmt(netRevenue);
+  document.getElementById('est-result').style.color =
+    netRevenue >= 0 ? 'var(--accent2)' : 'var(--danger)';
+  document.getElementById('est-breakdown').textContent =
+    `${kg} kg × $${(basePrice * quality).toFixed(2)}/kg gross`;
+
+  document.getElementById('bd-rows').innerHTML = `
+    <div class="breakdown-row">
+      <span class="bd-label">Gross Revenue</span>
+      <span class="bd-value" style="color:var(--accent2)">${fmt(grossRevenue)}</span>
+    </div>
+    <div class="breakdown-row">
+      <span class="bd-label">Crew Share (${Math.round(crewShare*100)}%)</span>
+      <span class="bd-value" style="color:var(--danger)">–${fmt(crewCost)}</span>
+    </div>
+    <div class="breakdown-row">
+      <span class="bd-label">Fuel Cost (${fuelL} L)</span>
+      <span class="bd-value" style="color:var(--danger)">–${fmt(fuelCost)}</span>
+    </div>
+    <div class="breakdown-row">
+      <span class="bd-label">Dock / Ice / Misc</span>
+      <span class="bd-value" style="color:var(--danger)">–${fmt(dockFees + iceCost)}</span>
+    </div>
+    <div class="breakdown-row" style="background:rgba(255,255,255,0.04);font-weight:700">
+      <span class="bd-label" style="color:var(--text)">Net Revenue</span>
+      <span class="bd-value" style="color:${netRevenue >= 0 ? 'var(--accent2)' : 'var(--danger)'}">${fmt(netRevenue)}</span>
+    </div>
+  `;
+}
+
+/* ════════════════════════════════════════════════════════
+   LIVE SIMULATION: vessels drift slightly every 8s
+   ════════════════════════════════════════════════════════ */
+setInterval(() => {
+  VESSELS.forEach(v => {
+    if (v.status === 'docked') return;
+    const dlat = (Math.random() - 0.5) * 0.0012;
+    const dlng = (Math.random() - 0.5) * 0.0014;
+    v.lat += dlat;
+    v.lng += dlng;
+    markerMap[v.id].setLatLng([v.lat, v.lng]);
+  });
+  document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+}, 8000);
+</script>
+</body>
+</html>
