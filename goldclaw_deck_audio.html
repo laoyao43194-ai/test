@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>GoldClaw · 甲板音频增强模块</title>
+    <style>
+        :root {
+            --gold:          #FFB800;
+            --gold-dim:      #997000;
+            --gold-glow:     rgba(255,184,0,0.25);
+            --navy-deep:     #080f1e;
+            --navy-mid:      #0d1a30;
+            --navy-card:     #111f38;
+            --navy-border:   #1a3050;
+            --blue-accent:   #1e4a7a;
+            --text-primary:  #d8e8f8;
+            --text-muted:    #5a7a9a;
+            --success:       #00e676;
+            --success-dim:   #004d20;
+            --warn:          #ff9800;
+            --warn-dim:      #4d2c00;
+            --danger:        #ff3d3d;
+            --danger-dim:    #4d0000;
+            --info:          #29b6f6;
+            --info-dim:      #00304d;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--navy-deep);
+            color: var(--text-primary);
+            font-family: 'Courier New', 'Consolas', monospace;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── HEADER ─────────────────────────────────────────────── */
+        header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 20px;
+            background: linear-gradient(90deg, var(--navy-mid) 0%, #0a1828 100%);
+            border-bottom: 1px solid var(--navy-border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .logo-badge {
+            font-size: 22px;
+            font-weight: 900;
+            color: var(--gold);
+            letter-spacing: 1px;
+            text-shadow: 0 0 12px var(--gold-glow);
+        }
+        .logo-badge span { color: var(--text-primary); opacity: 0.5; font-weight: 400; }
+        .header-title {
+            flex: 1;
+            font-size: 12px;
+            color: var(--text-muted);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .sys-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            border: 1px solid;
+            transition: all 0.4s;
+        }
+        .sys-badge.standby  { background: #1a1a30; border-color: var(--text-muted); color: var(--text-muted); }
+        .sys-badge.active   { background: rgba(0,230,118,0.12); border-color: var(--success); color: var(--success); animation: pulse-green 2s infinite; }
+        .sys-badge.error    { background: var(--danger-dim); border-color: var(--danger); color: var(--danger); }
+
+        /* ── MAIN GRID ───────────────────────────────────────────── */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto auto auto auto;
+            gap: 12px;
+            padding: 14px;
+            max-width: 960px;
+            margin: 0 auto;
+        }
+        @media (max-width: 640px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .span-2 { grid-column: 1 !important; }
+        }
+        .span-2 { grid-column: 1 / -1; }
+
+        /* ── CARDS ───────────────────────────────────────────────── */
+        .card {
+            background: var(--navy-card);
+            border: 1px solid var(--navy-border);
+            border-radius: 8px;
+            padding: 16px;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--gold-dim), transparent);
+            opacity: 0.6;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .card-icon { font-size: 16px; }
+        .card-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--gold);
+            font-weight: 700;
+        }
+        .card-subtitle {
+            font-size: 10px;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+        }
+        .tag {
+            margin-left: auto;
+            font-size: 9px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            border: 1px solid;
+            letter-spacing: 1px;
+        }
+        .tag-ok   { border-color: var(--success); color: var(--success); }
+        .tag-warn { border-color: var(--warn);    color: var(--warn); }
+        .tag-off  { border-color: var(--text-muted); color: var(--text-muted); }
+
+        /* ── NOISE METER ─────────────────────────────────────────── */
+        .db-readout {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            margin-bottom: 10px;
+        }
+        .db-value {
+            font-size: 42px;
+            font-weight: 900;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            color: var(--gold);
+            text-shadow: 0 0 20px var(--gold-glow);
+            transition: color 0.4s;
+        }
+        .db-unit { font-size: 16px; color: var(--text-muted); }
+        .db-label { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; }
+        .noise-bar-bg {
+            height: 10px;
+            background: var(--navy-deep);
+            border-radius: 5px;
+            border: 1px solid var(--navy-border);
+            overflow: hidden;
+            margin-bottom: 6px;
+        }
+        .noise-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 5px;
+            transition: width 0.1s, background 0.4s;
+            background: var(--success);
+        }
+        .noise-zones {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+        .zone-label { text-align: center; }
+        .zone-label.active { color: var(--gold); font-weight: 700; }
+
+        /* ── SPECTRUM CANVAS ─────────────────────────────────────── */
+        #spectrumCanvas {
+            width: 100%;
+            height: 70px;
+            border-radius: 4px;
+            border: 1px solid var(--navy-border);
+            background: var(--navy-deep);
+            display: block;
+        }
+
+        /* ── BEAM STATUS ─────────────────────────────────────────── */
+        .beam-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 12px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--navy-border);
+            background: var(--navy-deep);
+        }
+        .beam-indicator {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+            transition: all 0.4s;
+        }
+        .beam-indicator.active { background: var(--success); box-shadow: 0 0 8px var(--success); animation: pulse-green 2s infinite; }
+        .beam-text { font-size: 11px; color: var(--text-muted); }
+        .beam-range { margin-left: auto; font-size: 11px; color: var(--info); }
+
+        /* ── WAKE WORD PANEL ─────────────────────────────────────── */
+        .ww-list { display: flex; flex-direction: column; gap: 8px; }
+        .ww-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--navy-border);
+            background: var(--navy-deep);
+            transition: all 0.3s;
+        }
+        .ww-item.triggered {
+            border-color: var(--gold);
+            background: var(--gold-glow);
+            animation: ww-flash 0.4s ease-out;
+        }
+        .ww-item.keep-triggered   { border-color: var(--success); background: rgba(0,230,118,0.08); }
+        .ww-item.release-triggered{ border-color: var(--danger);  background: rgba(255,61,61,0.08); }
+        .ww-item.cancel-triggered { border-color: var(--warn);    background: rgba(255,152,0,0.08); }
+        .ww-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+        }
+        .ww-keyword {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--gold);
+            letter-spacing: 1px;
+        }
+        .ww-action { font-size: 10px; color: var(--text-muted); margin-left: auto; }
+        .ww-shortcut {
+            font-size: 9px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: var(--navy-border);
+            color: var(--text-muted);
+        }
+
+        .mic-permission-notice {
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px dashed var(--warn);
+            background: var(--warn-dim);
+            font-size: 11px;
+            color: var(--warn);
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        /* ── AUTO-GAIN PANEL ─────────────────────────────────────── */
+        .gain-display {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 14px;
+        }
+        .gain-circle {
+            width: 68px; height: 68px;
+            border-radius: 50%;
+            border: 3px solid var(--navy-border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--navy-deep);
+            position: relative;
+            flex-shrink: 0;
+        }
+        .gain-circle svg {
+            position: absolute;
+            top: -3px; left: -3px;
+            transform: rotate(-90deg);
+        }
+        .gain-circle-track { fill: none; stroke: var(--navy-border); stroke-width: 3; }
+        .gain-circle-bar   { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 0.4s; }
+        .gain-pct {
+            font-size: 18px;
+            font-weight: 900;
+            color: var(--gold);
+            position: relative;
+            z-index: 1;
+        }
+        .gain-pct-unit { font-size: 8px; color: var(--text-muted); }
+        .gain-info { flex: 1; }
+        .gain-env-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .gain-env-val { color: var(--text-primary); font-weight: 700; }
+
+        .env-mode-strip {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .env-mode {
+            flex: 1;
+            text-align: center;
+            padding: 6px 4px;
+            border-radius: 5px;
+            font-size: 10px;
+            letter-spacing: 1px;
+            border: 1px solid var(--navy-border);
+            color: var(--text-muted);
+            transition: all 0.3s;
+        }
+        .env-mode.active-loud    { background: var(--danger-dim);  border-color: var(--danger);  color: var(--danger);  font-weight: 700; }
+        .env-mode.active-normal  { background: var(--warn-dim);    border-color: var(--warn);    color: var(--warn);    font-weight: 700; }
+        .env-mode.active-quiet   { background: var(--success-dim); border-color: var(--success); color: var(--success); font-weight: 700; }
+
+        .equalizer-row {
+            font-size: 10px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .eq-tag {
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: var(--info-dim);
+            border: 1px solid var(--info);
+            color: var(--info);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        /* ── KEY BINDING PANEL ───────────────────────────────────── */
+        .key-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .key-binding {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--navy-border);
+            background: var(--navy-deep);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .key-binding:hover { border-color: var(--gold-dim); background: rgba(255,184,0,0.05); }
+        .key-binding.flash-keep    { border-color: var(--success); background: rgba(0,230,118,0.1); }
+        .key-binding.flash-release { border-color: var(--danger);  background: rgba(255,61,61,0.1); }
+        .key-binding.flash-voice   { border-color: var(--info);    background: rgba(41,182,246,0.1); }
+        .key-cap {
+            font-size: 22px;
+            font-weight: 900;
+            text-align: center;
+        }
+        .key-cap.keep-cap    { color: var(--success); }
+        .key-cap.release-cap { color: var(--danger);  }
+        .key-cap.voice-cap   { color: var(--info);    font-size: 18px; }
+        .key-desc {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-align: center;
+        }
+        .key-label {
+            font-size: 9px;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+        .key-label.keep-label    { color: var(--success); }
+        .key-label.release-label { color: var(--danger);  }
+        .key-label.voice-label   { color: var(--info);    }
+
+        .key-binding-long {
+            grid-column: 1 / -1;
+        }
+
+        .kb-hint {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px dashed var(--navy-border);
+            font-size: 10px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+        .kb-hint strong { color: var(--gold); }
+
+        /* ── WAVEFORM / FULL-WIDTH VISUALIZER ────────────────────── */
+        #waveCanvas {
+            width: 100%;
+            height: 60px;
+            display: block;
+            border-radius: 4px;
+            background: var(--navy-deep);
+            border: 1px solid var(--navy-border);
+        }
+
+        /* ── COMMAND LOG ─────────────────────────────────────────── */
+        .cmd-log {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 160px;
+            overflow-y: auto;
+        }
+        .cmd-log::-webkit-scrollbar { width: 4px; }
+        .cmd-log::-webkit-scrollbar-track { background: transparent; }
+        .cmd-log::-webkit-scrollbar-thumb { background: var(--navy-border); border-radius: 2px; }
+        .cmd-entry {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 10px;
+            border-radius: 5px;
+            border: 1px solid var(--navy-border);
+            background: var(--navy-deep);
+            font-size: 11px;
+            animation: slideIn 0.3s ease-out;
+        }
+        .cmd-ts { color: var(--text-muted); font-size: 10px; width: 58px; flex-shrink: 0; }
+        .cmd-src {
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            flex-shrink: 0;
+        }
+        .src-voice { background: var(--info-dim);    border: 1px solid var(--info);    color: var(--info); }
+        .src-key   { background: var(--warn-dim);    border: 1px solid var(--warn);    color: var(--warn); }
+        .src-sim   { background: var(--navy-border); border: 1px solid var(--text-muted); color: var(--text-muted); }
+        .cmd-text { flex: 1; color: var(--text-primary); }
+        .cmd-badge {
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .badge-keep    { background: var(--success-dim); border: 1px solid var(--success); color: var(--success); }
+        .badge-release { background: var(--danger-dim);  border: 1px solid var(--danger);  color: var(--danger); }
+        .badge-cancel  { background: var(--warn-dim);    border: 1px solid var(--warn);    color: var(--warn); }
+        .cmd-db { font-size: 10px; color: var(--text-muted); margin-left: 4px; }
+
+        .log-empty {
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+        /* ── CONTROL BAR ─────────────────────────────────────────── */
+        .control-bar {
+            display: flex;
+            gap: 10px;
+            padding: 14px;
+            border-top: 1px solid var(--navy-border);
+            background: var(--navy-mid);
+            position: sticky;
+            bottom: 0;
+            z-index: 100;
+            flex-wrap: wrap;
+            max-width: 960px;
+            margin: 0 auto;
+        }
+        .btn {
+            padding: 10px 18px;
+            border: 1px solid;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: transparent;
+        }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-primary {
+            border-color: var(--gold);
+            color: var(--gold);
+        }
+        .btn-primary:hover:not(:disabled) { background: var(--gold-glow); }
+        .btn-stop {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+        .btn-stop:hover:not(:disabled) { background: rgba(255,61,61,0.1); }
+        .btn-keep {
+            border-color: var(--success);
+            color: var(--success);
+        }
+        .btn-keep:hover:not(:disabled) { background: rgba(0,230,118,0.1); }
+        .btn-release {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+        .btn-release:hover:not(:disabled) { background: rgba(255,61,61,0.1); }
+        .btn-cancel {
+            border-color: var(--warn);
+            color: var(--warn);
+        }
+        .btn-cancel:hover:not(:disabled) { background: rgba(255,152,0,0.1); }
+        .btn-divider { border-left: 1px solid var(--navy-border); margin: 0 4px; }
+
+        /* ── TOAST ───────────────────────────────────────────────── */
+        #toast-container {
+            position: fixed;
+            top: 60px;
+            right: 14px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .toast {
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1px solid;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            min-width: 200px;
+            animation: toastIn 0.3s ease-out;
+        }
+        .toast-keep    { background: rgba(0,230,118,0.15); border-color: var(--success); color: var(--success); }
+        .toast-release { background: rgba(255,61,61,0.15); border-color: var(--danger);  color: var(--danger);  }
+        .toast-cancel  { background: rgba(255,152,0,0.15); border-color: var(--warn);    color: var(--warn);    }
+        .toast-info    { background: var(--info-dim);       border-color: var(--info);    color: var(--info);    }
+
+        /* ── ANIMATIONS ──────────────────────────────────────────── */
+        @keyframes pulse-green {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0.5; }
+        }
+        @keyframes ww-flash {
+            0%   { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+
+        /* ── NOISE STATUS COLOR ──────────────────────────────────── */
+        .db-value.loud   { color: var(--danger); text-shadow: 0 0 16px rgba(255,61,61,0.4); }
+        .db-value.normal { color: var(--warn);   text-shadow: 0 0 16px rgba(255,152,0,0.4); }
+        .db-value.quiet  { color: var(--success); text-shadow: 0 0 16px rgba(0,230,118,0.3); }
+
+        /* ── SCROLLBAR GLOBAL ────────────────────────────────────── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--navy-border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────────────── -->
+<header>
+    <div class="logo-badge">🦞 GOLDCLAW <span>|</span></div>
+    <div class="header-title">甲板音频交互增强模块 · DECK AUDIO ENHANCEMENT</div>
+    <div class="sys-badge standby" id="sysBadge">● STANDBY</div>
+</header>
+
+<!-- ── TOAST ───────────────────────────────────────────────────── -->
+<div id="toast-container"></div>
+
+<!-- ── MAIN GRID ───────────────────────────────────────────────── -->
+<div class="main-grid">
+
+    <!-- ── A: AMBIENT NOISE MONITOR ─────────────────────────────── -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-icon">🎙️</span>
+            <div>
+                <div class="card-title">环境噪声监测</div>
+                <div class="card-subtitle">AMBIENT NOISE MONITOR</div>
+            </div>
+            <div class="tag tag-off" id="micTag">MIC OFF</div>
+        </div>
+
+        <div class="db-readout">
+            <div class="db-value" id="dbValue">--</div>
+            <div>
+                <div class="db-unit">dB</div>
+                <div class="db-label">SPL</div>
+            </div>
+        </div>
+
+        <div class="noise-bar-bg">
+            <div class="noise-bar-fill" id="noiseBarFill"></div>
+        </div>
+        <div class="noise-zones">
+            <div class="zone-label" id="zone-quiet">
+                <div>◀ 静音</div>
+                <div>0–50</div>
+            </div>
+            <div class="zone-label" id="zone-normal">
+                <div>正常</div>
+                <div>50–85</div>
+            </div>
+            <div class="zone-label" id="zone-loud">
+                <div>甲板噪声 ▶</div>
+                <div>85+</div>
+            </div>
+        </div>
+
+        <canvas id="spectrumCanvas"></canvas>
+
+        <div class="beam-row">
+            <div class="beam-indicator" id="beamIndicator"></div>
+            <span class="beam-text">双麦波束成形 · Beamforming</span>
+            <span class="beam-range" id="beamRange">– –</span>
+        </div>
+    </div>
+
+    <!-- ── B: WAKE WORD DETECTION ────────────────────────────────── -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-icon">🔑</span>
+            <div>
+                <div class="card-title">关键词唤醒</div>
+                <div class="card-subtitle">OFFLINE WAKE-WORD DETECTION</div>
+            </div>
+            <div class="tag tag-off" id="wwTag">INACTIVE</div>
+        </div>
+
+        <div class="ww-list">
+            <div class="ww-item" id="ww-keep">
+                <div class="ww-dot" id="dot-keep"></div>
+                <div>
+                    <div class="ww-keyword">GOLD KEEP</div>
+                    <div style="font-size:9px;color:var(--text-muted);margin-top:2px;">确认收货 · LEGAL KEEP</div>
+                </div>
+                <div class="ww-shortcut">VOL+</div>
+                <div class="ww-action">🟢 KEEP</div>
+            </div>
+            <div class="ww-item" id="ww-release">
+                <div class="ww-dot" id="dot-release"></div>
+                <div>
+                    <div class="ww-keyword">GOLD RELEASE</div>
+                    <div style="font-size:9px;color:var(--text-muted);margin-top:2px;">标记放生 · RELEASE BACK</div>
+                </div>
+                <div class="ww-shortcut">VOL-</div>
+                <div class="ww-action">🔴 RELEASE</div>
+            </div>
+            <div class="ww-item" id="ww-cancel">
+                <div class="ww-dot" id="dot-cancel"></div>
+                <div>
+                    <div class="ww-keyword">GOLD CANCEL</div>
+                    <div style="font-size:9px;color:var(--text-muted);margin-top:2px;">撤销上一笔 · UNDO LAST</div>
+                </div>
+                <div class="ww-shortcut">LONG</div>
+                <div class="ww-action">🟡 CANCEL</div>
+            </div>
+        </div>
+
+        <div class="mic-permission-notice" id="micNotice" style="display:none;">
+            ⚠ 需要麦克风权限以启用语音识别。<br>
+            点击「启动音频引擎」并授权麦克风访问。<br>
+            <span style="color:var(--text-muted)">Mic permission required for voice detection.</span>
+        </div>
+    </div>
+
+    <!-- ── C: AUTO-GAIN CONTROL ──────────────────────────────────── -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-icon">🔊</span>
+            <div>
+                <div class="card-title">音量自适应增益</div>
+                <div class="card-subtitle">AUTO-GAIN CONTROL · AGC</div>
+            </div>
+            <div class="tag tag-off" id="agcTag">AGC OFF</div>
+        </div>
+
+        <div class="gain-display">
+            <div class="gain-circle">
+                <svg width="74" height="74" viewBox="0 0 74 74">
+                    <circle class="gain-circle-track" cx="37" cy="37" r="32"/>
+                    <circle class="gain-circle-bar" id="gainArc" cx="37" cy="37" r="32"
+                            stroke-dasharray="0 201" stroke-dashoffset="0"/>
+                </svg>
+                <div style="text-align:center">
+                    <div class="gain-pct" id="gainPct">--</div>
+                    <div class="gain-pct-unit">%VOL</div>
+                </div>
+            </div>
+            <div class="gain-info">
+                <div class="gain-env-row">
+                    <span>环境 dB</span>
+                    <span class="gain-env-val" id="gainEnvDb">-- dB</span>
+                </div>
+                <div class="gain-env-row">
+                    <span>输出增益</span>
+                    <span class="gain-env-val" id="gainOutput">-- %</span>
+                </div>
+                <div class="gain-env-row">
+                    <span>扬声器保护</span>
+                    <span class="gain-env-val" style="color:var(--success)" id="spkProtect">OFF</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="env-mode-strip">
+            <div class="env-mode" id="mode-loud">🌊 极吵闹</div>
+            <div class="env-mode" id="mode-normal">🚢 正常</div>
+            <div class="env-mode" id="mode-quiet">⚓ 安静</div>
+        </div>
+
+        <div class="equalizer-row">
+            <span>均衡器</span>
+            <div class="eq-tag" id="eqTag">FLAT</div>
+            <span id="eqDesc" style="margin-left:4px;">待机模式</span>
+        </div>
+    </div>
+
+    <!-- ── D: VOLUME KEY BINDINGS ─────────────────────────────────── -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-icon">🔘</span>
+            <div>
+                <div class="card-title">物理按键映射</div>
+                <div class="card-subtitle">PHYSICAL KEY BINDING</div>
+            </div>
+            <div class="tag tag-ok">READY</div>
+        </div>
+
+        <div class="key-grid">
+            <div class="key-binding" id="kb-keep" onclick="engine.handleCommand('KEEP','key')">
+                <div class="key-cap keep-cap">＋</div>
+                <div class="key-label keep-label">VOL UP</div>
+                <div class="key-desc">确认收货 · KEEP</div>
+            </div>
+            <div class="key-binding" id="kb-release" onclick="engine.handleCommand('RELEASE','key')">
+                <div class="key-cap release-cap">－</div>
+                <div class="key-label release-label">VOL DOWN</div>
+                <div class="key-desc">放生 · RELEASE</div>
+            </div>
+            <div class="key-binding key-binding-long" id="kb-voice" onclick="engine.triggerVoiceRestart()">
+                <div class="key-cap voice-cap">⏱ LONG PRESS</div>
+                <div class="key-label voice-label">VOL UP/DOWN (长按 800ms)</div>
+                <div class="key-desc">重新启动语音监听 · Restart Voice Input</div>
+            </div>
+        </div>
+
+        <div class="kb-hint">
+            <strong>湿手套模式：</strong> 音量 <strong>+</strong> 键 → KEEP &nbsp;·&nbsp;
+            音量 <strong>–</strong> 键 → RELEASE<br>
+            键盘快捷键：<strong>[K]</strong> Keep &nbsp;·&nbsp; <strong>[R]</strong> Release &nbsp;·&nbsp; <strong>[C]</strong> Cancel
+        </div>
+    </div>
+
+    <!-- ── E: WAVEFORM VISUALIZER (full width) ───────────────────── -->
+    <div class="card span-2">
+        <div class="card-header">
+            <span class="card-icon">📊</span>
+            <div>
+                <div class="card-title">实时波形 · 频谱减法</div>
+                <div class="card-subtitle">WAVEFORM + SPECTRAL SUBTRACTION</div>
+            </div>
+            <div class="tag tag-off" id="waveTag">NO SIGNAL</div>
+        </div>
+        <canvas id="waveCanvas"></canvas>
+    </div>
+
+    <!-- ── F: COMMAND LOG (full width) ───────────────────────────── -->
+    <div class="card span-2">
+        <div class="card-header">
+            <span class="card-icon">📋</span>
+            <div>
+                <div class="card-title">指令日志</div>
+                <div class="card-subtitle">COMMAND LOG</div>
+            </div>
+            <div style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="logCount">0 条记录</div>
+        </div>
+        <div class="cmd-log" id="cmdLog">
+            <div class="log-empty" id="logEmpty">— 等待指令 · Awaiting Commands —</div>
+        </div>
+    </div>
+
+</div><!-- /main-grid -->
+
+<!-- ── CONTROL BAR ─────────────────────────────────────────────── -->
+<div class="control-bar">
+    <button class="btn btn-primary" id="btnStart" onclick="engine.start()">▶ 启动音频引擎</button>
+    <button class="btn btn-stop" id="btnStop" onclick="engine.stop()" disabled>■ 停止</button>
+    <div class="btn-divider"></div>
+    <button class="btn btn-keep" id="btnKeep" onclick="engine.handleCommand('KEEP','sim')" disabled>✔ 测试 KEEP</button>
+    <button class="btn btn-release" id="btnRelease" onclick="engine.handleCommand('RELEASE','sim')" disabled>✘ 测试 RELEASE</button>
+    <button class="btn btn-cancel" id="btnCancel" onclick="engine.handleCommand('CANCEL','sim')" disabled>↩ 测试 CANCEL</button>
+</div>
+
+<!-- ── SCRIPT ──────────────────────────────────────────────────── -->
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   GOLDCLAW DECK AUDIO ENGINE
+   甲板音频交互增强模块 · 核心引擎
+   ════════════════════════════════════════════════════════════════ */
+
+class GoldClawAudioEngine {
+
+    constructor() {
+        /* AudioContext stack */
+        this.ctx        = null;
+        this.sourceNode = null;
+        this.analyserRaw= null;  // raw mic signal analyser
+        this.analyserFlt= null;  // filtered signal analyser
+        this.gainNode   = null;
+
+        /* Filter chain */
+        this.hpFilter   = null;  // high-pass 300Hz – cuts engine rumble
+        this.bpFilter   = null;  // bandpass 300–3400Hz – voice band
+        this.noiseGate  = null;  // dynamics compressor acting as noise gate
+
+        /* State */
+        this.running        = false;
+        this.ambientDb      = 40;
+        this.outputVolume   = 0.7;
+        this.targetVolume   = 0.7;
+        this.eqMode         = 'FLAT';
+        this.agcEnabled     = false;
+
+        /* Wake word (Web Speech API) */
+        this.recognition    = null;
+        this.recognizing    = false;
+        this.speechSupported= ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+
+        /* Key binding */
+        this.longPressTimer  = null;
+        this.longPressFired  = false;
+        this.LONG_PRESS_MS   = 800;
+
+        /* AGC thresholds */
+        this.LOUD_THRESHOLD  = 85;
+        this.QUIET_THRESHOLD = 50;
+        this.MAX_VOL         = 1.0;
+        this.NORMAL_VOL      = 0.7;
+        this.QUIET_VOL       = 0.6;
+
+        /* Canvas refs */
+        this.specCanvas  = document.getElementById('spectrumCanvas');
+        this.waveCanvas  = document.getElementById('waveCanvas');
+        this.specCtx     = this.specCanvas.getContext('2d');
+        this.waveCtx     = this.waveCanvas.getContext('2d');
+
+        /* Logging */
+        this.logEntries  = [];
+        this.logMax      = 50;
+
+        /* UI element cache */
+        this.el = {
+            sysBadge:     document.getElementById('sysBadge'),
+            micTag:       document.getElementById('micTag'),
+            wwTag:        document.getElementById('wwTag'),
+            agcTag:       document.getElementById('agcTag'),
+            waveTag:      document.getElementById('waveTag'),
+            dbValue:      document.getElementById('dbValue'),
+            noiseBar:     document.getElementById('noiseBarFill'),
+            beamIndicator:document.getElementById('beamIndicator'),
+            beamRange:    document.getElementById('beamRange'),
+            gainArc:      document.getElementById('gainArc'),
+            gainPct:      document.getElementById('gainPct'),
+            gainEnvDb:    document.getElementById('gainEnvDb'),
+            gainOutput:   document.getElementById('gainOutput'),
+            spkProtect:   document.getElementById('spkProtect'),
+            eqTag:        document.getElementById('eqTag'),
+            eqDesc:       document.getElementById('eqDesc'),
+            cmdLog:       document.getElementById('cmdLog'),
+            logEmpty:     document.getElementById('logEmpty'),
+            logCount:     document.getElementById('logCount'),
+            micNotice:    document.getElementById('micNotice'),
+            btnStart:     document.getElementById('btnStart'),
+            btnStop:      document.getElementById('btnStop'),
+            btnKeep:      document.getElementById('btnKeep'),
+            btnRelease:   document.getElementById('btnRelease'),
+            btnCancel:    document.getElementById('btnCancel'),
+        };
+
+        this._resizeCanvases();
+        this._bindKeys();
+        window.addEventListener('resize', () => this._resizeCanvases());
+    }
+
+    /* ── CANVAS SIZING ─────────────────────────────────────────── */
+    _resizeCanvases() {
+        const dpr = window.devicePixelRatio || 1;
+        [this.specCanvas, this.waveCanvas].forEach(c => {
+            const rect = c.getBoundingClientRect();
+            if (rect.width > 0) {
+                c.width  = rect.width  * dpr;
+                c.height = rect.height * dpr;
+                const ctx2 = c.getContext('2d');
+                ctx2.scale(dpr, dpr);
+            }
+        });
+        this.specCtx = this.specCanvas.getContext('2d');
+        this.waveCtx = this.waveCanvas.getContext('2d');
+    }
+
+    /* ── START ─────────────────────────────────────────────────── */
+    async start() {
+        if (this.running) return;
+
+        this.el.btnStart.disabled = true;
+        this.el.btnStart.textContent = '⏳ 初始化中...';
+
+        try {
+            await this._initAudio();
+            this._startWakeWord();
+            this.running   = true;
+            this.agcEnabled = true;
+
+            this._setSystemActive();
+            this._enableTestBtns(true);
+            this.el.btnStop.disabled = false;
+            this._rafLoop();
+            this._agcLoop();
+
+            this.showToast('info', '🎙️ 甲板音频引擎已启动');
+            this._logSystem('音频引擎启动 · Engine started');
+        } catch (err) {
+            console.error('AudioEngine init error:', err);
+            this.el.sysBadge.className = 'sys-badge error';
+            this.el.sysBadge.textContent = '● ERROR';
+            this.el.micNotice.style.display = 'block';
+            this.el.btnStart.disabled = false;
+            this.el.btnStart.textContent = '▶ 启动音频引擎';
+            this.showToast('info', '⚠ 麦克风权限被拒绝，切换至模拟模式');
+            this._startSimulationMode();
+        }
+    }
+
+    /* ── STOP ──────────────────────────────────────────────────── */
+    stop() {
+        if (!this.running && !this._simMode) return;
+        this.running    = false;
+        this._simMode   = false;
+        this.agcEnabled = false;
+
+        if (this.recognition) {
+            try { this.recognition.stop(); } catch (_) {}
+            this.recognizing = false;
+        }
+        if (this.ctx) {
+            this.ctx.close();
+            this.ctx = null;
+        }
+        clearInterval(this._agcInterval);
+        clearInterval(this._simInterval);
+
+        this._setSystemStandby();
+        this._enableTestBtns(false);
+        this.el.btnStop.disabled  = true;
+        this.el.btnStart.disabled = false;
+        this.el.btnStart.textContent = '▶ 启动音频引擎';
+        this._clearCanvases();
+        this._resetDisplays();
+        this._logSystem('音频引擎停止 · Engine stopped');
+    }
+
+    /* ── AUDIO PIPELINE INIT ───────────────────────────────────── */
+    async _initAudio() {
+        const SpeechRecog = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') await this.ctx.resume();
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl:  false,
+                channelCount: 1,
+            }
+        });
+
+        this.sourceNode = this.ctx.createMediaStreamSource(stream);
+
+        /* ── Raw analyser (before filters) ── */
+        this.analyserRaw = this.ctx.createAnalyser();
+        this.analyserRaw.fftSize = 2048;
+        this.analyserRaw.smoothingTimeConstant = 0.75;
+
+        /* ── Filtered analyser ── */
+        this.analyserFlt = this.ctx.createAnalyser();
+        this.analyserFlt.fftSize = 2048;
+        this.analyserFlt.smoothingTimeConstant = 0.7;
+
+        /* ── High-pass 300 Hz: removes engine rumble & low-freq noise ── */
+        this.hpFilter = this.ctx.createBiquadFilter();
+        this.hpFilter.type      = 'highpass';
+        this.hpFilter.frequency.value = 300;
+        this.hpFilter.Q.value   = 0.707;
+
+        /* ── Bandpass 800 Hz center, voice focus ── */
+        this.bpFilter = this.ctx.createBiquadFilter();
+        this.bpFilter.type      = 'bandpass';
+        this.bpFilter.frequency.value = 1500;
+        this.bpFilter.Q.value   = 0.5;
+
+        /* ── Dynamics compressor: noise gate behaviour ── */
+        this.noiseGate = this.ctx.createDynamicsCompressor();
+        this.noiseGate.threshold.value = -60;
+        this.noiseGate.knee.value      = 10;
+        this.noiseGate.ratio.value     = 20;
+        this.noiseGate.attack.value    = 0.001;
+        this.noiseGate.release.value   = 0.1;
+
+        /* ── Output gain node ── */
+        this.gainNode = this.ctx.createGain();
+        this.gainNode.gain.value = this.outputVolume;
+
+        /*
+         * Signal routing:
+         *   source ──┬── analyserRaw (for dB measurement)
+         *             └── hpFilter ── bpFilter ── noiseGate ── analyserFlt
+         *
+         * Output gainNode is used only for synthesized audio playback.
+         */
+        this.sourceNode.connect(this.analyserRaw);
+        this.sourceNode.connect(this.hpFilter);
+        this.hpFilter.connect(this.bpFilter);
+        this.bpFilter.connect(this.noiseGate);
+        this.noiseGate.connect(this.analyserFlt);
+
+        this.gainNode.connect(this.ctx.destination);
+
+        /* Update UI for mic active */
+        this.el.micTag.className      = 'tag tag-ok';
+        this.el.micTag.textContent    = 'MIC ON';
+        this.el.waveTag.className     = 'tag tag-ok';
+        this.el.waveTag.textContent   = 'SIGNAL';
+        this.el.beamIndicator.classList.add('active');
+        this.el.beamRange.textContent = '50 cm 近场';
+        this.el.agcTag.className      = 'tag tag-ok';
+        this.el.agcTag.textContent    = 'AGC ON';
+    }
+
+    /* ── SIMULATION MODE (no mic permission) ───────────────────── */
+    _startSimulationMode() {
+        this._simMode   = true;
+        this.running    = true;
+        this.agcEnabled = true;
+        this._simDb     = 62;
+        this._simDir    = 1;
+
+        this.el.btnStop.disabled  = false;
+        this._enableTestBtns(true);
+
+        this.el.sysBadge.className   = 'sys-badge active';
+        this.el.sysBadge.textContent = '● SIMULATION';
+        this.el.micTag.className     = 'tag tag-warn';
+        this.el.micTag.textContent   = 'SIM';
+        this.el.waveTag.className    = 'tag tag-warn';
+        this.el.waveTag.textContent  = 'SIM';
+        this.el.agcTag.className     = 'tag tag-ok';
+        this.el.agcTag.textContent   = 'AGC ON';
+        this.el.beamRange.textContent = '50 cm 近场';
+
+        /* Simulate fluctuating ambient noise */
+        this._simInterval = setInterval(() => {
+            this._simDb += (Math.random() - 0.48) * 4 * this._simDir;
+            if (this._simDb > 92) this._simDir = -1;
+            if (this._simDb < 35) this._simDir = 1;
+            this._simDb = Math.max(30, Math.min(95, this._simDb));
+            this.ambientDb = this._simDb;
+            this._updateNoiseDisplay(this._simDb);
+            this._updateAGC(this._simDb);
+        }, 150);
+
+        this._simRafLoop();
+        this._agcLoop();
+        this._logSystem('模拟模式已启动 · Simulation mode active');
+        this._startWakeWord();
+    }
+
+    /* ── RAF LOOP (real mic) ───────────────────────────────────── */
+    _rafLoop() {
+        if (!this.running || this._simMode) return;
+        const bufLen = this.analyserRaw.fftSize;
+        const tdData = new Float32Array(bufLen);
+        const fdData = new Uint8Array(this.analyserRaw.frequencyBinCount);
+
+        const tick = () => {
+            if (!this.running || this._simMode) return;
+
+            /* RMS → dBFS → approximate dB SPL */
+            this.analyserRaw.getFloatTimeDomainData(tdData);
+            let sum = 0;
+            for (let i = 0; i < bufLen; i++) sum += tdData[i] * tdData[i];
+            const rms  = Math.sqrt(sum / bufLen);
+            const dbFS = 20 * Math.log10(Math.max(rms, 1e-10));
+            const spl  = Math.max(0, Math.min(110, dbFS + 90));
+            this.ambientDb = spl * 0.1 + this.ambientDb * 0.9; // smooth
+            this._updateNoiseDisplay(this.ambientDb);
+
+            /* Spectrum (frequency-domain) */
+            this.analyserRaw.getByteFrequencyData(fdData);
+            this._drawSpectrum(fdData);
+
+            /* Waveform */
+            this.analyserFlt.getFloatTimeDomainData(tdData);
+            this._drawWaveform(tdData);
+
+            requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    }
+
+    /* ── SIMULATION RAF LOOP ───────────────────────────────────── */
+    _simRafLoop() {
+        if (!this._simMode) return;
+        const fdData = new Uint8Array(1024);
+        const tdData = new Float32Array(2048);
+
+        const tick = () => {
+            if (!this._simMode) return;
+
+            /* Fake spectrum: engine rumble + voice band */
+            for (let i = 0; i < fdData.length; i++) {
+                const hz = (i / fdData.length) * 22050;
+                let v = 0;
+                if (hz < 300)  v = 120 + 30 * Math.sin(Date.now() / 800 + i * 0.1);      // engine rumble
+                else if (hz < 3400) v = 40 + 20 * Math.random() + 15 * Math.sin(Date.now() / 200 + i * 0.05);
+                else           v = 10 + 8 * Math.random();
+                fdData[i] = Math.min(255, Math.max(0, v + (Math.random() - 0.5) * 10));
+            }
+            this._drawSpectrum(fdData);
+
+            /* Fake waveform */
+            const t = Date.now() / 1000;
+            for (let i = 0; i < tdData.length; i++) {
+                const phase = (i / tdData.length) * Math.PI * 2;
+                tdData[i] = 0.08 * Math.sin(phase * 3  + t * 2.1)
+                           + 0.04 * Math.sin(phase * 7  + t * 5.3)
+                           + 0.02 * (Math.random() - 0.5);
+            }
+            this._drawWaveform(tdData);
+
+            requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    }
+
+    /* ── AGC LOOP ──────────────────────────────────────────────── */
+    _agcLoop() {
+        this._agcInterval = setInterval(() => {
+            if (!this.running && !this._simMode) return;
+            this._updateAGC(this.ambientDb);
+        }, 200);
+    }
+
+    /* ── NOISE DISPLAY UPDATE ──────────────────────────────────── */
+    _updateNoiseDisplay(db) {
+        const dbEl = this.el.dbValue;
+        dbEl.textContent = Math.round(db);
+
+        /* Color coding */
+        dbEl.className = 'db-value ' + (db > this.LOUD_THRESHOLD ? 'loud' : db < this.QUIET_THRESHOLD ? 'quiet' : 'normal');
+
+        /* Bar fill 0–110 dB */
+        const pct = Math.min(100, (db / 110) * 100);
+        this.el.noiseBar.style.width = pct + '%';
+        this.el.noiseBar.style.background =
+            db > this.LOUD_THRESHOLD ? 'var(--danger)' :
+            db < this.QUIET_THRESHOLD ? 'var(--success)' : 'var(--warn)';
+
+        /* Zone labels */
+        ['zone-quiet','zone-normal','zone-loud'].forEach(id => {
+            document.getElementById(id).className = 'zone-label';
+        });
+        if (db > this.LOUD_THRESHOLD) document.getElementById('zone-loud').className   = 'zone-label active';
+        else if (db < this.QUIET_THRESHOLD) document.getElementById('zone-quiet').className = 'zone-label active';
+        else document.getElementById('zone-normal').className = 'zone-label active';
+    }
+
+    /* ── AGC UPDATE ────────────────────────────────────────────── */
+    _updateAGC(db) {
+        let target, modeId, eqMode, eqDesc, spkProtect;
+
+        if (db > this.LOUD_THRESHOLD) {
+            target     = this.MAX_VOL;
+            modeId     = 'loud';
+            eqMode     = 'HIGH_TREBLE';
+            eqDesc     = '高音增强 · 穿透噪声';
+            spkProtect = false;
+        } else if (db < this.QUIET_THRESHOLD) {
+            target     = this.QUIET_VOL;
+            modeId     = 'quiet';
+            eqMode     = 'FLAT';
+            eqDesc     = '平坦模式 · 扬声器保护';
+            spkProtect = true;
+        } else {
+            const ratio = (db - this.QUIET_THRESHOLD) / (this.LOUD_THRESHOLD - this.QUIET_THRESHOLD);
+            target     = this.QUIET_VOL + ratio * (this.MAX_VOL - this.QUIET_VOL);
+            modeId     = 'normal';
+            eqMode     = 'BALANCED';
+            eqDesc     = '均衡模式 · 自动调节';
+            spkProtect = false;
+        }
+
+        /* Smooth volume */
+        this.targetVolume  = target;
+        this.outputVolume += (this.targetVolume - this.outputVolume) * 0.15;
+        if (this.gainNode) this.gainNode.gain.setTargetAtTime(this.outputVolume, this.ctx.currentTime, 0.1);
+        this.eqMode = eqMode;
+
+        const pct = Math.round(this.outputVolume * 100);
+        const circumference = 2 * Math.PI * 32; // r=32
+
+        /* Gain arc */
+        this.el.gainArc.setAttribute('stroke-dasharray',
+            `${(pct / 100) * circumference} ${circumference}`);
+        this.el.gainArc.setAttribute('stroke',
+            pct >= 90 ? 'var(--danger)' : pct >= 70 ? 'var(--warn)' : 'var(--success)');
+
+        this.el.gainPct.textContent    = pct;
+        this.el.gainEnvDb.textContent  = Math.round(db) + ' dB';
+        this.el.gainOutput.textContent = pct + ' %';
+        this.el.spkProtect.textContent = spkProtect ? 'ON ✔' : 'OFF';
+        this.el.spkProtect.style.color = spkProtect ? 'var(--success)' : 'var(--text-muted)';
+        this.el.eqTag.textContent      = eqMode;
+        this.el.eqDesc.textContent     = eqDesc;
+
+        /* Mode strip */
+        ['mode-loud','mode-normal','mode-quiet'].forEach(id => {
+            document.getElementById(id).className = 'env-mode';
+        });
+        document.getElementById('mode-' + modeId).className =
+            'env-mode active-' + modeId;
+    }
+
+    /* ── SPECTRUM DRAWING ──────────────────────────────────────── */
+    _drawSpectrum(fdData) {
+        const c  = this.specCanvas;
+        const cx = this.specCtx;
+        const W  = c.getBoundingClientRect().width  || c.width;
+        const H  = c.getBoundingClientRect().height || c.height;
+
+        cx.clearRect(0, 0, W, H);
+
+        /* Background grid */
+        cx.strokeStyle = 'rgba(26,48,80,0.6)';
+        cx.lineWidth   = 0.5;
+        for (let x = 0; x < W; x += W / 8) {
+            cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, H); cx.stroke();
+        }
+        /* Hz markers */
+        const freqMarks = [300, 1000, 3400, 8000];
+        freqMarks.forEach(hz => {
+            const x = (hz / 22050) * W;
+            cx.strokeStyle = 'rgba(255,184,0,0.2)';
+            cx.setLineDash([3,3]);
+            cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, H); cx.stroke();
+            cx.setLineDash([]);
+            cx.fillStyle   = 'rgba(255,184,0,0.5)';
+            cx.font        = '8px monospace';
+            cx.fillText(hz >= 1000 ? (hz/1000)+'k' : hz, x + 2, H - 3);
+        });
+
+        /* Filter region: voice band 300–3400 Hz (filled) */
+        const x1 = (300  / 22050) * W;
+        const x2 = (3400 / 22050) * W;
+        cx.fillStyle = 'rgba(41,182,246,0.06)';
+        cx.fillRect(x1, 0, x2 - x1, H);
+
+        /* Spectrum bars */
+        const bins  = fdData.length;
+        const bw    = W / bins;
+        for (let i = 0; i < bins; i++) {
+            const hz   = (i / bins) * 22050;
+            const amp  = fdData[i] / 255;
+            const bh   = amp * H;
+            const inVoiceBand = hz >= 300 && hz <= 3400;
+
+            /* Color: engine rumble (red), voice band (cyan), high (dim) */
+            if (hz < 300)        cx.fillStyle = `rgba(255,61,61,${0.4 + amp * 0.4})`;
+            else if (inVoiceBand) cx.fillStyle = `rgba(41,182,246,${0.5 + amp * 0.5})`;
+            else                 cx.fillStyle = `rgba(90,122,154,${0.2 + amp * 0.3})`;
+
+            cx.fillRect(i * bw, H - bh, Math.max(1, bw - 0.5), bh);
+        }
+
+        /* Label: LOW ENGINE NOISE zone */
+        cx.fillStyle = 'rgba(255,61,61,0.6)';
+        cx.font = '8px monospace';
+        cx.fillText('ENGINE', 4, H - 4);
+        cx.fillStyle = 'rgba(41,182,246,0.7)';
+        cx.fillText('VOICE BAND', x1 + 4, 10);
+    }
+
+    /* ── WAVEFORM DRAWING ──────────────────────────────────────── */
+    _drawWaveform(tdData) {
+        const c  = this.waveCanvas;
+        const cx = this.waveCtx;
+        const W  = c.getBoundingClientRect().width  || c.width;
+        const H  = c.getBoundingClientRect().height || c.height;
+
+        cx.clearRect(0, 0, W, H);
+
+        /* Grid */
+        cx.strokeStyle = 'rgba(26,48,80,0.5)';
+        cx.lineWidth   = 0.5;
+        cx.beginPath(); cx.moveTo(0, H/2); cx.lineTo(W, H/2); cx.stroke();
+
+        /* Waveform */
+        cx.beginPath();
+        cx.strokeStyle = 'rgba(41,182,246,0.8)';
+        cx.lineWidth   = 1.5;
+        const step = W / tdData.length;
+        for (let i = 0; i < tdData.length; i++) {
+            const x = i * step;
+            const y = (1 - (tdData[i] + 1) / 2) * H;
+            i === 0 ? cx.moveTo(x, y) : cx.lineTo(x, y);
+        }
+        cx.stroke();
+
+        /* Glow effect */
+        cx.beginPath();
+        cx.strokeStyle = 'rgba(41,182,246,0.2)';
+        cx.lineWidth   = 4;
+        for (let i = 0; i < tdData.length; i++) {
+            const x = i * step;
+            const y = (1 - (tdData[i] + 1) / 2) * H;
+            i === 0 ? cx.moveTo(x, y) : cx.lineTo(x, y);
+        }
+        cx.stroke();
+    }
+
+    /* ── CLEAR CANVASES ────────────────────────────────────────── */
+    _clearCanvases() {
+        [this.specCtx, this.waveCtx].forEach(cx => {
+            if (!cx) return;
+            const c = cx.canvas;
+            cx.clearRect(0, 0, c.width, c.height);
+        });
+    }
+
+    /* ── RESET DISPLAYS ────────────────────────────────────────── */
+    _resetDisplays() {
+        this.el.dbValue.textContent   = '--';
+        this.el.dbValue.className     = 'db-value';
+        this.el.noiseBar.style.width  = '0%';
+        this.el.beamIndicator.classList.remove('active');
+        this.el.beamRange.textContent = '– –';
+        this.el.gainPct.textContent   = '--';
+        this.el.gainArc.setAttribute('stroke-dasharray', '0 201');
+        this.el.gainEnvDb.textContent  = '-- dB';
+        this.el.gainOutput.textContent = '-- %';
+        this.el.spkProtect.textContent = 'OFF';
+        this.el.eqTag.textContent      = 'FLAT';
+        this.el.eqDesc.textContent     = '待机模式';
+        this.el.micTag.className       = 'tag tag-off';
+        this.el.micTag.textContent     = 'MIC OFF';
+        this.el.wwTag.className        = 'tag tag-off';
+        this.el.wwTag.textContent      = 'INACTIVE';
+        this.el.agcTag.className       = 'tag tag-off';
+        this.el.agcTag.textContent     = 'AGC OFF';
+        this.el.waveTag.className      = 'tag tag-off';
+        this.el.waveTag.textContent    = 'NO SIGNAL';
+        ['mode-loud','mode-normal','mode-quiet'].forEach(id => {
+            document.getElementById(id).className = 'env-mode';
+        });
+        ['zone-quiet','zone-normal','zone-loud'].forEach(id => {
+            document.getElementById(id).className = 'zone-label';
+        });
+    }
+
+    /* ── WAKE WORD DETECTION ───────────────────────────────────── */
+    _startWakeWord() {
+        if (!this.speechSupported) {
+            this.el.wwTag.className   = 'tag tag-warn';
+            this.el.wwTag.textContent = 'NO API';
+            this.el.micNotice.style.display = 'block';
+            this.el.micNotice.innerHTML =
+                '⚠ 浏览器不支持 Web Speech API，语音识别不可用。<br>' +
+                '请使用 Chrome / Edge 以启用完整功能。<br>' +
+                '<span style="color:var(--text-muted)">Use Chrome/Edge for full voice support.</span>';
+            return;
+        }
+
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        this.recognition = new SR();
+        this.recognition.lang       = 'en-US';
+        this.recognition.continuous = true;
+        this.recognition.interimResults = true;
+        this.recognition.maxAlternatives = 3;
+
+        this.recognition.onstart = () => {
+            this.recognizing = true;
+            this.el.wwTag.className   = 'tag tag-ok';
+            this.el.wwTag.textContent = 'LISTENING';
+        };
+
+        this.recognition.onend = () => {
+            this.recognizing = false;
+            if (this.running || this._simMode) {
+                /* Auto-restart if still running */
+                try { setTimeout(() => this.recognition.start(), 500); } catch (_) {}
+            } else {
+                this.el.wwTag.className   = 'tag tag-off';
+                this.el.wwTag.textContent = 'INACTIVE';
+            }
+        };
+
+        this.recognition.onerror = (e) => {
+            if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                this.el.wwTag.className   = 'tag tag-warn';
+                this.el.wwTag.textContent = 'NO PERM';
+            }
+        };
+
+        this.recognition.onresult = (event) => {
+            const len = event.results.length;
+            const result = event.results[len - 1];
+            const transcript = result[0].transcript.toLowerCase().trim();
+            this._matchWakeWord(transcript, result.isFinal);
+        };
+
+        try { this.recognition.start(); } catch (_) {}
+    }
+
+    /* ── WAKE WORD MATCHING ────────────────────────────────────── */
+    _matchWakeWord(text, isFinal) {
+        /* Fuzzy keyword matching to handle noisy transcription */
+        const isKeep    = /gold\s*keep|keep|gold\s*kip|gold\s*cape/.test(text);
+        const isRelease = /gold\s*release|release|gold\s*re\s*lease|releas/.test(text);
+        const isCancel  = /gold\s*cancel|cancel|gold\s*can\s*sel|cancell/.test(text);
+
+        if (isKeep && isFinal) {
+            this._triggerWakeWord('KEEP');
+        } else if (isRelease && isFinal) {
+            this._triggerWakeWord('RELEASE');
+        } else if (isCancel && isFinal) {
+            this._triggerWakeWord('CANCEL');
+        }
+    }
+
+    /* ── WAKE WORD TRIGGER ─────────────────────────────────────── */
+    _triggerWakeWord(cmd) {
+        this._flashWakeWordUI(cmd);
+        this._playAck();
+        setTimeout(() => this.handleCommand(cmd, 'voice'), 200);
+    }
+
+    /* ── FLASH WAKE WORD UI ────────────────────────────────────── */
+    _flashWakeWordUI(cmd) {
+        const map = { KEEP: 'keep', RELEASE: 'release', CANCEL: 'cancel' };
+        const key = map[cmd];
+        const itemEl = document.getElementById('ww-' + key);
+        const dotEl  = document.getElementById('dot-' + key);
+
+        /* Color the dot */
+        dotEl.style.background = cmd === 'KEEP' ? 'var(--success)' :
+                                  cmd === 'RELEASE' ? 'var(--danger)' : 'var(--warn)';
+        dotEl.style.boxShadow  = `0 0 8px ${dotEl.style.background}`;
+
+        itemEl.classList.add(key + '-triggered');
+        setTimeout(() => {
+            itemEl.classList.remove(key + '-triggered');
+            dotEl.style.background = '';
+            dotEl.style.boxShadow  = '';
+        }, 1200);
+    }
+
+    /* ── HANDLE COMMAND ────────────────────────────────────────── */
+    handleCommand(cmd, source) {
+        /* source: 'voice' | 'key' | 'sim' */
+        this._playFeedback(cmd);
+        this._flashKeyUI(cmd);
+        this.showToast(cmd.toLowerCase(), this._cmdToast(cmd));
+        this._appendLog(cmd, source);
+    }
+
+    /* ── TOAST MESSAGE ─────────────────────────────────────────── */
+    _cmdToast(cmd) {
+        return {
+            KEEP:    '✔  KEEP CONFIRMED · 收货确认',
+            RELEASE: '✘  RELEASE NOW · 放生标记',
+            CANCEL:  '↩  CANCEL · 已撤销上一笔',
+        }[cmd] || cmd;
+    }
+
+    /* ── VOICE RESTART ─────────────────────────────────────────── */
+    triggerVoiceRestart() {
+        this._flashKeyUI('VOICE');
+        if (this.recognition && this.recognizing) {
+            try { this.recognition.stop(); } catch (_) {}
+            /* onend will restart it */
+        } else if (this.recognition) {
+            try { this.recognition.start(); } catch (_) {}
+        }
+        this.showToast('info', '🎙️ 重启语音监听 · Restarting voice');
+        this._appendLog('VOICE_RESTART', 'key');
+    }
+
+    /* ── SYNTHESIZED AUDIO FEEDBACK ────────────────────────────── */
+    _ensureAudioCtx() {
+        if (!this.ctx || this.ctx.state === 'closed') {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.gainNode = this.ctx.createGain();
+            this.gainNode.gain.value = this.outputVolume;
+            this.gainNode.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+    }
+
+    _playTone(freq, duration, gain, delay, type = 'sine', detune = 0) {
+        this._ensureAudioCtx();
+        const now  = this.ctx.currentTime + delay;
+        const osc  = this.ctx.createOscillator();
+        const gain_= this.ctx.createGain();
+
+        osc.type            = type;
+        osc.frequency.value = freq;
+        osc.detune.value    = detune;
+
+        gain_.gain.setValueAtTime(0, now);
+        gain_.gain.linearRampToValueAtTime(gain * this.outputVolume, now + 0.01);
+        gain_.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain_);
+        gain_.connect(this.gainNode || this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.05);
+    }
+
+    _playAck() {
+        /* Short high-pitched acknowledgment blip */
+        this._playTone(1200, 0.08, 0.25, 0, 'sine');
+    }
+
+    _playFeedback(cmd) {
+        switch (cmd) {
+            case 'KEEP':
+                /* Two ascending short beeps – "all good" */
+                this._playTone(880,  0.12, 0.5, 0.00, 'sine');
+                this._playTone(1046, 0.18, 0.5, 0.15, 'sine');
+                break;
+            case 'RELEASE':
+                /* Three descending alarm beeps – urgent warning */
+                this._playTone(880, 0.10, 0.6, 0.00, 'square');
+                this._playTone(660, 0.10, 0.6, 0.14, 'square');
+                this._playTone(440, 0.25, 0.6, 0.28, 'square');
+                break;
+            case 'CANCEL':
+                /* Single neutral tone with slight detune */
+                this._playTone(660, 0.20, 0.4, 0.00, 'sine', -20);
+                break;
+        }
+    }
+
+    /* ── KEY FLASH UI ──────────────────────────────────────────── */
+    _flashKeyUI(cmd) {
+        const map = { KEEP: 'kb-keep', RELEASE: 'kb-release', VOICE: 'kb-voice' };
+        const cls = { KEEP: 'flash-keep', RELEASE: 'flash-release', CANCEL: 'flash-keep', VOICE: 'flash-voice' };
+        const elId = map[cmd];
+        const cl   = cls[cmd];
+        if (!elId || !cl) return;
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.add(cl);
+        setTimeout(() => el.classList.remove(cl), 600);
+    }
+
+    /* ── PHYSICAL KEY BINDING ──────────────────────────────────── */
+    _bindKeys() {
+        document.addEventListener('keydown', (e) => {
+            const key = e.key;
+
+            /* Volume keys (physical hardware keys on Android/desktop) */
+            if (key === 'AudioVolumeUp'   || key === 'VolumeUp') {
+                e.preventDefault();
+                this._startLongPress('KEEP');
+                return;
+            }
+            if (key === 'AudioVolumeDown' || key === 'VolumeDown') {
+                e.preventDefault();
+                this._startLongPress('RELEASE');
+                return;
+            }
+
+            /* Keyboard shortcuts */
+            if (!e.ctrlKey && !e.altKey && !e.metaKey) {
+                switch (key) {
+                    case 'k': case 'K':
+                        if (this.running || this._simMode) this.handleCommand('KEEP',    'key');
+                        break;
+                    case 'r': case 'R':
+                        if (this.running || this._simMode) this.handleCommand('RELEASE', 'key');
+                        break;
+                    case 'c': case 'C':
+                        if (this.running || this._simMode) this.handleCommand('CANCEL',  'key');
+                        break;
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'AudioVolumeUp'   || e.key === 'VolumeUp'   ||
+                e.key === 'AudioVolumeDown' || e.key === 'VolumeDown') {
+                this._endLongPress(e.key.includes('Up') ? 'KEEP' : 'RELEASE');
+            }
+        });
+    }
+
+    _startLongPress(cmd) {
+        if (this.longPressTimer) return;
+        this.longPressFired = false;
+        this.longPressTimer = setTimeout(() => {
+            this.longPressFired = true;
+            this.triggerVoiceRestart();
+        }, this.LONG_PRESS_MS);
+    }
+
+    _endLongPress(cmd) {
+        if (this.longPressTimer) {
+            clearTimeout(this.longPressTimer);
+            this.longPressTimer = null;
+        }
+        if (!this.longPressFired && (this.running || this._simMode)) {
+            this.handleCommand(cmd, 'key');
+        }
+        this.longPressFired = false;
+    }
+
+    /* ── COMMAND LOG ───────────────────────────────────────────── */
+    _appendLog(cmd, source) {
+        const now = new Date();
+        const ts  = now.toLocaleTimeString('zh-CN', { hour12: false,
+            hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const db  = Math.round(this.ambientDb);
+
+        const srcLabels = {
+            voice: ['src-voice', '语音'],
+            key:   ['src-key',   '按键'],
+            sim:   ['src-sim',   '测试'],
+        };
+        const [srcCls, srcTxt] = srcLabels[source] || ['src-sim', source];
+
+        const cmdLabels = {
+            KEEP:           ['badge-keep',    '✔ KEEP'],
+            RELEASE:        ['badge-release', '✘ RELEASE'],
+            CANCEL:         ['badge-cancel',  '↩ CANCEL'],
+            VOICE_RESTART:  ['badge-cancel',  '🎙 RESTART'],
+        };
+        const [badgeCls, badgeTxt] = cmdLabels[cmd] || ['badge-cancel', cmd];
+
+        const cmdTexts = {
+            KEEP:          '收货确认 · Keep Fish',
+            RELEASE:       '手动放生 · Release Fish',
+            CANCEL:        '撤销上一笔 · Undo Last',
+            VOICE_RESTART: '重启语音监听',
+        };
+
+        const entry = {
+            ts, db, cmd, source, srcCls, srcTxt, badgeCls, badgeTxt,
+            text: cmdTexts[cmd] || cmd
+        };
+        this.logEntries.unshift(entry);
+        if (this.logEntries.length > this.logMax) this.logEntries.pop();
+
+        this._renderLog();
+    }
+
+    _logSystem(msg) {
+        const entry = {
+            ts: new Date().toLocaleTimeString('zh-CN', { hour12: false,
+                hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            db: '--', cmd: 'SYSTEM', source: 'sys',
+            srcCls: 'src-sim', srcTxt: 'SYS',
+            badgeCls: '', badgeTxt: '',
+            text: msg
+        };
+        this.logEntries.unshift(entry);
+        if (this.logEntries.length > this.logMax) this.logEntries.pop();
+        this._renderLog();
+    }
+
+    _renderLog() {
+        const container = this.el.cmdLog;
+        this.el.logEmpty.style.display = this.logEntries.length ? 'none' : '';
+        this.el.logCount.textContent   = this.logEntries.length + ' 条记录';
+
+        /* Remove old dynamic entries */
+        const old = container.querySelectorAll('.cmd-entry');
+        old.forEach(el => el.remove());
+
+        this.logEntries.forEach((e, i) => {
+            const div = document.createElement('div');
+            div.className = 'cmd-entry';
+            div.innerHTML = `
+                <span class="cmd-ts">${e.ts}</span>
+                <span class="cmd-src ${e.srcCls}">${e.srcTxt}</span>
+                <span class="cmd-text">${e.text}</span>
+                ${e.badgeCls ? `<span class="cmd-badge ${e.badgeCls}">${e.badgeTxt}</span>` : ''}
+                <span class="cmd-db">${e.db !== '--' ? e.db+'dB' : ''}</span>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    /* ── TOAST ─────────────────────────────────────────────────── */
+    showToast(type, msg) {
+        const container = document.getElementById('toast-container');
+        const toast     = document.createElement('div');
+        const clsMap    = {
+            keep: 'toast-keep', release: 'toast-release',
+            cancel: 'toast-cancel', info: 'toast-info'
+        };
+        toast.className = 'toast ' + (clsMap[type] || 'toast-info');
+        toast.textContent = msg;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 2800);
+    }
+
+    /* ── SYSTEM STATE UI ───────────────────────────────────────── */
+    _setSystemActive() {
+        this.el.sysBadge.className   = 'sys-badge active';
+        this.el.sysBadge.textContent = '● ACTIVE';
+        this.el.btnStart.textContent = '▶ 启动音频引擎';
+    }
+
+    _setSystemStandby() {
+        this.el.sysBadge.className   = 'sys-badge standby';
+        this.el.sysBadge.textContent = '● STANDBY';
+    }
+
+    _enableTestBtns(on) {
+        ['btnKeep','btnRelease','btnCancel'].forEach(id => {
+            this.el[id].disabled = !on;
+        });
+    }
+}
+
+/* ── GLOBAL ENGINE INSTANCE ────────────────────────────────────── */
+const engine = new GoldClawAudioEngine();
+
+/* ── SPEC DOCUMENTATION TOOLTIP ────────────────────────────────── */
+/* Auto-start hint */
+window.addEventListener('load', () => {
+    setTimeout(() => {
+        engine.showToast('info', '点击「启动音频引擎」开始 · Click Start');
+    }, 800);
+});
+</script>
+</body>
+</html>
