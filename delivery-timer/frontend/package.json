@@ -1,0 +1,11 @@
+{
+  "name": "delivery-timer-frontend",
+  "version": "1.0.0",
+  "description": "Delivery Timer frontend - Fisherman and Buyer dashboards",
+  "scripts": {
+    "start": "npx serve -s . -l 3000"
+  },
+  "dependencies": {
+    "serve": "^14.2.3"
+  }
+}

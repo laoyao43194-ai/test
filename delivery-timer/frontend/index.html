@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fish Market — Delivery Timer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ocean: #0a2342;
+      --ocean-mid: #1a3a5c;
+      --ocean-light: #2c5f8a;
+      --wave: #1e90ff;
+      --accent: #00d4ff;
+      --accent2: #ff8c00;
+      --success: #2ecc71;
+      --warning: #f39c12;
+      --danger: #e74c3c;
+      --text: #ecf0f1;
+      --text-muted: #95a5a6;
+      --card: rgba(255,255,255,0.06);
+      --card-border: rgba(255,255,255,0.12);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, var(--ocean) 0%, var(--ocean-mid) 50%, var(--ocean) 100%);
+      min-height: 100vh;
+      color: var(--text);
+    }
+
+    /* Animated ocean waves background */
+    body::before {
+      content: '';
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 120px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120'%3E%3Cpath fill='rgba(30,144,255,0.15)' d='M0,60 C360,120 1080,0 1440,60 L1440,120 L0,120 Z'/%3E%3C/svg%3E") repeat-x bottom;
+      pointer-events: none;
+      z-index: 0;
+      animation: wave 6s linear infinite;
+    }
+
+    @keyframes wave {
+      0% { background-position: 0 bottom; }
+      100% { background-position: 1440px bottom; }
+    }
+
+    /* Navigation */
+    nav {
+      background: rgba(10,35,66,0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      height: 64px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .nav-brand .fish-icon { font-size: 1.5rem; }
+
+    .nav-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-left: auto;
+    }
+
+    .nav-tab {
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+
+    .nav-tab:hover { color: var(--text); background: var(--card); }
+    .nav-tab.active {
+      background: var(--wave);
+      color: white;
+      border-color: var(--accent);
+    }
+
+    .ws-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .ws-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      transition: background 0.3s;
+    }
+
+    .ws-dot.connected { background: var(--success); box-shadow: 0 0 6px var(--success); animation: pulse 2s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Main layout */
+    main { padding: 2rem; max-width: 1200px; margin: 0 auto; position: relative; z-index: 1; }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Grid layouts */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+
+    @media (max-width: 768px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    /* Stats */
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* ETA Display */
+    .eta-display {
+      background: linear-gradient(135deg, rgba(0,212,255,0.12), rgba(30,144,255,0.12));
+      border: 1px solid rgba(0,212,255,0.3);
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .eta-time {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eta-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .eta-distance {
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-top: 0.5rem;
+      opacity: 0.8;
+    }
+
+    /* Landing status toggle */
+    .status-toggle {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .status-btn {
+      flex: 1;
+      min-width: 120px;
+      padding: 0.75rem 0.5rem;
+      border-radius: 10px;
+      border: 2px solid var(--card-border);
+      background: var(--card);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .status-btn:hover { border-color: var(--wave); color: var(--text); }
+
+    .status-btn.active {
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.15);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .status-btn.heading { --color: #1e90ff; }
+    .status-btn.docking { --color: #f39c12; }
+    .status-btn.unloading { --color: #2ecc71; }
+
+    .status-btn.active.heading { border-color: #1e90ff; background: rgba(30,144,255,0.15); color: #1e90ff; }
+    .status-btn.active.docking { border-color: #f39c12; background: rgba(243,156,18,0.15); color: #f39c12; }
+    .status-btn.active.unloading { border-color: #2ecc71; background: rgba(46,204,113,0.15); color: #2ecc71; }
+
+    .status-icon { font-size: 1.4rem; display: block; margin-bottom: 0.25rem; }
+    .status-en { font-size: 0.8rem; font-weight: 600; }
+    .status-zh { font-size: 0.9rem; }
+
+    /* Badge */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge-heading { background: rgba(30,144,255,0.2); color: #1e90ff; border: 1px solid rgba(30,144,255,0.4); }
+    .badge-docking { background: rgba(243,156,18,0.2); color: #f39c12; border: 1px solid rgba(243,156,18,0.4); }
+    .badge-unloading { background: rgba(46,204,113,0.2); color: #2ecc71; border: 1px solid rgba(46,204,113,0.4); }
+
+    /* Delivery list */
+    .delivery-list { display: flex; flex-direction: column; gap: 1rem; }
+
+    .delivery-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      transition: border-color 0.3s;
+    }
+
+    .delivery-card:hover { border-color: rgba(0,212,255,0.3); }
+    .delivery-card.selected { border-color: var(--accent); background: rgba(0,212,255,0.06); }
+
+    .delivery-card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .delivery-title { font-size: 1rem; font-weight: 600; color: var(--text); }
+    .delivery-subtitle { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
+
+    .delivery-meta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .meta-item strong { color: var(--text); }
+
+    /* GPS Update form */
+    .gps-form {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 120px; }
+    .form-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .form-input {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+      color: var(--text);
+      font-size: 0.9rem;
+      width: 100%;
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.06);
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 0.6rem 1.25rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-primary { background: var(--wave); color: white; }
+    .btn-primary:hover { background: var(--accent); color: var(--ocean); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-warning { background: var(--warning); color: white; }
+    .btn-sm { padding: 0.35rem 0.75rem; font-size: 0.78rem; }
+
+    /* Alert / notification */
+    .alert {
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .alert-info { background: rgba(0,212,255,0.12); border: 1px solid rgba(0,212,255,0.3); }
+    .alert-warning { background: rgba(243,156,18,0.12); border: 1px solid rgba(243,156,18,0.3); }
+    .alert-success { background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.3); }
+
+    .alert-icon { font-size: 1.3rem; flex-shrink: 0; }
+    .alert-title { font-weight: 600; font-size: 0.9rem; color: var(--text); }
+    .alert-body { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; }
+
+    /* Progress steps */
+    .progress-steps {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin: 1rem 0;
+    }
+
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 1;
+      position: relative;
+    }
+
+    .step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      width: 100%;
+      height: 2px;
+      background: var(--card-border);
+    }
+
+    .step.done::after { background: var(--success); }
+    .step.active::after { background: var(--wave); }
+
+    .step-dot {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 2px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      z-index: 1;
+      transition: all 0.3s;
+    }
+
+    .step.done .step-dot { background: var(--success); border-color: var(--success); color: white; }
+    .step.active .step-dot { background: var(--wave); border-color: var(--accent); color: white; box-shadow: 0 0 12px rgba(0,212,255,0.4); }
+
+    .step-label { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.4rem; text-align: center; }
+    .step-label-zh { font-size: 0.8rem; }
+    .step.active .step-label, .step.done .step-label { color: var(--text); }
+
+    /* Toast notifications */
+    #toast-container {
+      position: fixed;
+      top: 80px;
+      right: 1.5rem;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(10,35,66,0.96);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      font-size: 0.82rem;
+      color: var(--text);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+      animation: slideIn 0.3s ease;
+      pointer-events: auto;
+      max-width: 320px;
+    }
+
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
+
+    .toast.leaving { animation: slideOut 0.3s ease forwards; }
+
+    .toast-title { font-weight: 600; color: var(--accent); margin-bottom: 0.2rem; }
+
+    /* Map placeholder */
+    .map-placeholder {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      height: 200px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .map-grid {
+      position: absolute;
+      inset: 0;
+      background-image: 
+        linear-gradient(rgba(0,212,255,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.05) 1px, transparent 1px);
+      background-size: 30px 30px;
+    }
+
+    .map-boat {
+      position: absolute;
+      font-size: 1.5rem;
+      animation: sail 4s ease-in-out infinite;
+    }
+
+    @keyframes sail {
+      0%, 100% { transform: translate(-10px, 5px) rotate(-5deg); }
+      50% { transform: translate(10px, -5px) rotate(5deg); }
+    }
+
+    .map-warehouse {
+      position: absolute;
+      font-size: 1.2rem;
+      right: 30%;
+      top: 40%;
+    }
+
+    .map-line {
+      position: absolute;
+      width: 35%;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, var(--accent) 0, var(--accent) 6px, transparent 6px, transparent 12px);
+      top: 50%;
+      left: 25%;
+      transform: rotate(-5deg);
+      opacity: 0.6;
+    }
+
+    .map-coords {
+      position: absolute;
+      bottom: 0.5rem;
+      left: 0.75rem;
+      font-size: 0.7rem;
+      color: var(--accent);
+      opacity: 0.8;
+    }
+
+    /* Fish list */
+    .fish-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.6rem;
+      background: rgba(0,212,255,0.1);
+      border: 1px solid rgba(0,212,255,0.2);
+      border-radius: 20px;
+      font-size: 0.78rem;
+      color: var(--text);
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
+    }
+
+    .empty-state .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 0.75rem; }
+    .empty-state p { font-size: 0.9rem; }
+
+    /* Section heading */
+    .section-heading {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .section-heading span { color: var(--accent); }
+
+    /* Buyer prep panel */
+    .prep-checklist { display: flex; flex-direction: column; gap: 0.5rem; }
+
+    .prep-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      font-size: 0.85rem;
+      transition: background 0.2s;
+    }
+
+    .prep-item.done { opacity: 0.6; }
+    .prep-item.done .prep-text { text-decoration: line-through; color: var(--text-muted); }
+
+    .prep-checkbox {
+      width: 18px; height: 18px;
+      border-radius: 4px;
+      border: 2px solid var(--card-border);
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .prep-item.done .prep-checkbox { background: var(--success); border-color: var(--success); }
+    .prep-item.done .prep-checkbox::after { content: '✓'; font-size: 0.7rem; color: white; }
+
+    /* Countdown timer */
+    .countdown {
+      font-size: 3rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      text-shadow: 0 0 20px rgba(0,212,255,0.4);
+      line-height: 1;
+    }
+
+    .countdown.urgent { color: var(--danger); text-shadow: 0 0 20px rgba(231,76,60,0.4); animation: urgentPulse 1s ease-in-out infinite; }
+    .countdown.arrived { color: var(--success); text-shadow: 0 0 20px rgba(46,204,113,0.4); }
+
+    @keyframes urgentPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    .countdown-label { text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem; }
+
+    /* Page header */
+    .page-hero {
+      background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(30,144,255,0.08));
+      border: 1px solid rgba(0,212,255,0.15);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .page-hero-icon { font-size: 3rem; }
+    .page-hero-title { font-size: 1.5rem; font-weight: 700; color: var(--text); }
+    .page-hero-subtitle { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem; }
+
+    /* Update flash */
+    @keyframes updateFlash {
+      0% { box-shadow: 0 0 0 3px rgba(0,212,255,0.6); }
+      100% { box-shadow: none; }
+    }
+
+    .updated { animation: updateFlash 1s ease; }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      main { padding: 1rem; }
+      .page-hero { flex-direction: column; text-align: center; }
+      nav { padding: 0 1rem; gap: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-brand" href="#">
+    <span class="fish-icon">🐟</span>
+    FishMarket
+  </a>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('fisherman')">⚓ Fisherman</button>
+    <button class="nav-tab" onclick="showPage('buyer')">🏪 Buyer</button>
+  </div>
+  <div class="ws-indicator">
+    <div class="ws-dot" id="ws-dot"></div>
+    <span id="ws-status">Connecting…</span>
+  </div>
+</nav>
+
+<div id="toast-container"></div>
+
+<main>
+
+  <!-- ═══════════════════════ FISHERMAN PAGE ═══════════════════════ -->
+  <div class="page active" id="page-fisherman">
+    <div class="page-hero">
+      <div class="page-hero-icon">⚓</div>
+      <div>
+        <div class="page-hero-title">Fisherman Dashboard</div>
+        <div class="page-hero-subtitle">Manage your active deliveries, update GPS position, and set landing status</div>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:1.5rem;" id="fisherman-stats">
+      <div class="stat"><div class="stat-value" id="stat-active">—</div><div class="stat-label">Active Deliveries</div></div>
+      <div class="stat"><div class="stat-value" id="stat-next-eta">—</div><div class="stat-label">Next ETA</div></div>
+      <div class="stat"><div class="stat-value" id="stat-total-value">—</div><div class="stat-label">Total Value (CNY)</div></div>
+    </div>
+
+    <!-- Delivery list -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-header">
+        <div class="card-title">🚢 Active Deliveries</div>
+        <button class="btn btn-primary btn-sm" onclick="showNewDeliveryForm()">+ Accept Bid</button>
+      </div>
+      <div id="fisherman-deliveries" class="delivery-list">
+        <div class="empty-state"><div class="icon">⚓</div><p>Loading deliveries…</p></div>
+      </div>
+    </div>
+
+    <!-- Selected delivery controls -->
+    <div id="delivery-controls" style="display:none;">
+      <div class="grid-2" style="margin-bottom:1.5rem;">
+
+        <!-- ETA + Map -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:1rem;">📍 Navigation</div>
+          <div class="map-placeholder" id="fisher-map">
+            <div class="map-grid"></div>
+            <div class="map-line"></div>
+            <div class="map-boat" id="fisher-boat-icon" style="left:20%;top:55%;">🚢</div>
+            <div class="map-warehouse" id="fisher-warehouse-icon">🏭</div>
+            <div class="map-coords" id="fisher-coords">GPS: —</div>
+          </div>
+          <div class="eta-display" style="margin-top:1rem;" id="fisher-eta-display">
+            <div class="eta-time" id="fisher-eta-time">—</div>
+            <div class="eta-label">Estimated Time of Arrival</div>
+            <div class="eta-distance" id="fisher-eta-distance">Distance: —</div>
+          </div>
+        </div>
+
+        <!-- Controls panel -->
+        <div style="display:flex; flex-direction:column; gap:1rem;">
+          <!-- Landing status -->
+          <div class="card">
+            <div class="card-title" style="margin-bottom:1rem;">🚦 Landing Status</div>
+            <div class="status-toggle">
+              <button class="status-btn heading" data-status="heading_to_port" onclick="updateStatus('heading_to_port')">
+                <span class="status-icon">🌊</span>
+                <span class="status-en">Heading to Port</span><br>
+                <span class="status-zh">在途</span>
+              </button>
+              <button class="status-btn docking" data-status="docking" onclick="updateStatus('docking')">
+                <span class="status-icon">⚓</span>
+                <span class="status-en">Docking</span><br>
+                <span class="status-zh">靠岸中</span>
+              </button>
+              <button class="status-btn unloading" data-status="unloading" onclick="updateStatus('unloading')">
+                <span class="status-icon">📦</span>
+                <span class="status-en">Unloading</span><br>
+                <span class="status-zh">卸货中</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- GPS Update -->
+          <div class="card">
+            <div class="card-title" style="margin-bottom:1rem;">🛰️ Update GPS Position</div>
+            <div class="gps-form">
+              <div class="form-group">
+                <label class="form-label">Latitude</label>
+                <input class="form-input" id="gps-lat" type="number" step="0.0001" placeholder="22.4167" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Longitude</label>
+                <input class="form-input" id="gps-lng" type="number" step="0.0001" placeholder="114.0833" />
+              </div>
+              <button class="btn btn-primary" onclick="updateGps()" style="align-self:flex-end;">Update</button>
+            </div>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin-top:0.5rem;">
+              ETA auto-recalculates on GPS update and is pushed to buyer dashboard instantly.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Delivery progress -->
+      <div class="card">
+        <div class="card-title" style="margin-bottom:1rem;">📊 Delivery Progress</div>
+        <div class="progress-steps" id="fisher-progress">
+          <div class="step" id="step-heading">
+            <div class="step-dot">🌊</div>
+            <div class="step-label">Heading<br><span class="step-label-zh">在途</span></div>
+          </div>
+          <div class="step" id="step-docking">
+            <div class="step-dot">⚓</div>
+            <div class="step-label">Docking<br><span class="step-label-zh">靠岸中</span></div>
+          </div>
+          <div class="step" id="step-unloading">
+            <div class="step-dot">📦</div>
+            <div class="step-label">Unloading<br><span class="step-label-zh">卸货中</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- New delivery form (hidden by default) -->
+    <div id="new-delivery-form" style="display:none; margin-top:1.5rem;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">➕ Accept Bid / Create Delivery</div>
+          <button class="btn btn-sm" onclick="hideNewDeliveryForm()" style="background:rgba(255,255,255,0.08); color:var(--text);">✕ Cancel</button>
+        </div>
+        <div class="grid-2">
+          <div>
+            <div class="form-group" style="margin-bottom:0.75rem;">
+              <label class="form-label">Fisherman Name</label>
+              <input class="form-input" id="nf-fisher" value="Captain Zhang Wei" />
+            </div>
+            <div class="form-group" style="margin-bottom:0.75rem;">
+              <label class="form-label">Buyer Name</label>
+              <input class="form-input" id="nf-buyer" value="Blue Ocean Seafood Co." />
+            </div>
+            <div class="form-group" style="margin-bottom:0.75rem;">
+              <label class="form-label">Bid Price (CNY)</label>
+              <input class="form-input" id="nf-price" type="number" value="25000" />
+            </div>
+          </div>
+          <div>
+            <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:0.5rem;">Boat GPS</div>
+            <div class="gps-form" style="margin-bottom:0.75rem;">
+              <div class="form-group">
+                <label class="form-label">Lat</label>
+                <input class="form-input" id="nf-lat" value="22.4167" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Lng</label>
+                <input class="form-input" id="nf-lng" value="114.0833" />
+              </div>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:0.5rem;">Warehouse Location</div>
+            <div class="gps-form">
+              <div class="form-group">
+                <label class="form-label">Lat</label>
+                <input class="form-input" id="nf-wlat" value="22.3193" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Lng</label>
+                <input class="form-input" id="nf-wlng" value="114.1694" />
+              </div>
+            </div>
+            <div class="form-group" style="margin-top:0.75rem;">
+              <label class="form-label">Warehouse Name</label>
+              <input class="form-input" id="nf-wname" value="Blue Ocean Warehouse, Kwun Tong" />
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:1.25rem; display:flex; justify-content:flex-end;">
+          <button class="btn btn-success" onclick="createDelivery()">✓ Accept Bid & Start Delivery</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ BUYER PAGE ═══════════════════════ -->
+  <div class="page" id="page-buyer">
+    <div class="page-hero">
+      <div class="page-hero-icon">🏪</div>
+      <div>
+        <div class="page-hero-title">Buyer Dashboard</div>
+        <div class="page-hero-subtitle">Track incoming fish deliveries in real time and prepare your facilities</div>
+      </div>
+    </div>
+
+    <!-- Live alert area -->
+    <div id="buyer-alerts" style="margin-bottom:1.5rem; display:flex; flex-direction:column; gap:0.75rem;"></div>
+
+    <!-- Delivery tracker -->
+    <div id="buyer-deliveries" class="delivery-list">
+      <div class="empty-state"><div class="icon">🏪</div><p>Loading deliveries…</p></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ════════════════════════════════ App State ════════════════════════════════
+
+const API = 'http://localhost:3001/api';
+const WS_URL = 'ws://localhost:3001';
+
+let deliveries = {};
+let selectedDeliveryId = null;
+let ws = null;
+let wsReconnectTimer = null;
+let prepChecks = {};   // { deliveryId: Set<string> }
+let countdownInterval = null;
+
+// ════════════════════════════════ WebSocket ════════════════════════════════
+
+function connectWs() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    setWsStatus(true);
+    clearTimeout(wsReconnectTimer);
+    showToast('Connected', 'Real-time updates active 🟢');
+  };
+
+  ws.onmessage = (evt) => {
+    const msg = JSON.parse(evt.data);
+    if (msg.type === 'snapshot') {
+      deliveries = {};
+      msg.deliveries.forEach(d => { deliveries[d.deliveryId] = d; });
+      renderAll();
+    } else if (msg.type === 'delivery_update') {
+      const prev = deliveries[msg.delivery.deliveryId];
+      deliveries[msg.delivery.deliveryId] = msg.delivery;
+      handleUpdate(msg.delivery, prev);
+    }
+  };
+
+  ws.onclose = () => {
+    setWsStatus(false);
+    wsReconnectTimer = setTimeout(connectWs, 3000);
+  };
+
+  ws.onerror = () => { ws.close(); };
+}
+
+function setWsStatus(connected) {
+  document.getElementById('ws-dot').className = 'ws-dot' + (connected ? ' connected' : '');
+  document.getElementById('ws-status').textContent = connected ? 'Live' : 'Reconnecting…';
+}
+
+// ════════════════════════════════ Toast ═══════════════════════════════════
+
+function showToast(title, body) {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<div class="toast-title">${title}</div><div style="color:var(--text-muted)">${body}</div>`;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 300);
+  }, 4000);
+}
+
+// ════════════════════════════════ Utilities ═══════════════════════════════
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function fmtCountdown(iso) {
+  if (!iso) return { text: '—', urgent: false, arrived: false };
+  const diff = new Date(iso) - Date.now();
+  if (diff <= 0) return { text: 'Arrived', urgent: false, arrived: true };
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  const text = h > 0
+    ? `${h}h ${String(m).padStart(2,'0')}m`
+    : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return { text, urgent: diff < 30 * 60000, arrived: false };
+}
+
+function statusBadge(status) {
+  const labels = {
+    heading_to_port: ['heading', '🌊', 'Heading to Port', '在途'],
+    docking:         ['docking', '⚓', 'Docking', '靠岸中'],
+    unloading:       ['unloading', '📦', 'Unloading', '卸货中'],
+  };
+  const [cls, icon, en, zh] = labels[status] || ['heading', '🌊', status, ''];
+  return `<span class="badge badge-${cls}">${icon} ${en} · ${zh}</span>`;
+}
+
+function nearestEta() {
+  const list = Object.values(deliveries).filter(d => d.eta);
+  if (!list.length) return null;
+  list.sort((a, b) => new Date(a.eta) - new Date(b.eta));
+  return list[0].eta;
+}
+
+// ════════════════════════════════ Render ══════════════════════════════════
+
+function renderAll() {
+  renderFishermanPage();
+  renderBuyerPage();
+}
+
+function renderFishermanPage() {
+  const list = Object.values(deliveries);
+
+  // Stats
+  document.getElementById('stat-active').textContent = list.length;
+  const eta = nearestEta();
+  document.getElementById('stat-next-eta').textContent = eta ? fmtTime(eta) : '—';
+  const total = list.reduce((s, d) => s + (d.bidPrice || 0), 0);
+  document.getElementById('stat-total-value').textContent = total ? '¥' + total.toLocaleString() : '—';
+
+  // Delivery cards
+  const container = document.getElementById('fisherman-deliveries');
+  if (!list.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">⚓</div><p>No active deliveries. Accept a bid to get started.</p></div>';
+    return;
+  }
+
+  container.innerHTML = list.map(d => `
+    <div class="delivery-card ${d.deliveryId === selectedDeliveryId ? 'selected' : ''}" 
+         id="dcard-${d.deliveryId}"
+         onclick="selectDelivery('${d.deliveryId}')">
+      <div class="delivery-card-header">
+        <div>
+          <div class="delivery-title">📦 Delivery to ${d.buyerName}</div>
+          <div class="delivery-subtitle">${d.warehouseLocation?.name || '—'}</div>
+        </div>
+        <div style="text-align:right;">
+          ${statusBadge(d.landingStatus)}
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.3rem;">Accepted ${fmtDate(d.acceptedAt)}</div>
+        </div>
+      </div>
+      <div class="delivery-meta">
+        <div class="meta-item">🕐 ETA: <strong>${fmtTime(d.eta)}</strong></div>
+        <div class="meta-item">📏 Distance: <strong>${d.distanceKm ? d.distanceKm.toFixed(1) + ' km' : '—'}</strong></div>
+        <div class="meta-item">💰 <strong>¥${(d.bidPrice||0).toLocaleString()}</strong></div>
+        <div class="meta-item">🐟 ${(d.fish||[]).map(f => `<span class="fish-tag">${f.species} ${f.quantity}${f.unit}</span>`).join(' ')}</div>
+      </div>
+    </div>
+  `).join('');
+
+  if (selectedDeliveryId && deliveries[selectedDeliveryId]) {
+    renderDeliveryControls(deliveries[selectedDeliveryId]);
+  }
+}
+
+function selectDelivery(id) {
+  selectedDeliveryId = id;
+  renderFishermanPage();
+  document.getElementById('delivery-controls').style.display = 'block';
+  document.getElementById('new-delivery-form').style.display = 'none';
+}
+
+function renderDeliveryControls(d) {
+  // Map coords
+  document.getElementById('fisher-coords').textContent = 
+    `GPS: ${d.boatGps?.lat?.toFixed(4)}, ${d.boatGps?.lng?.toFixed(4)}`;
+
+  // ETA
+  const { text, urgent, arrived } = fmtCountdown(d.eta);
+  const etaEl = document.getElementById('fisher-eta-time');
+  etaEl.textContent = arrived ? 'Arrived!' : fmtTime(d.eta);
+  document.getElementById('fisher-eta-distance').textContent = 
+    `Distance: ${d.distanceKm?.toFixed(2)} km  ·  Speed: 12 knots (~22.2 km/h)`;
+
+  // GPS inputs
+  document.getElementById('gps-lat').value = d.boatGps?.lat || '';
+  document.getElementById('gps-lng').value = d.boatGps?.lng || '';
+
+  // Status buttons
+  document.querySelectorAll('.status-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.status === d.landingStatus);
+  });
+
+  // Progress steps
+  const statusOrder = ['heading_to_port', 'docking', 'unloading'];
+  const currentIdx = statusOrder.indexOf(d.landingStatus);
+  const stepIds = ['step-heading', 'step-docking', 'step-unloading'];
+  stepIds.forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.className = 'step' + (i < currentIdx ? ' done' : i === currentIdx ? ' active' : '');
+  });
+}
+
+function renderBuyerPage() {
+  const list = Object.values(deliveries);
+  const alertsEl = document.getElementById('buyer-alerts');
+  const container = document.getElementById('buyer-deliveries');
+
+  // Smart alerts
+  const alerts = [];
+  list.forEach(d => {
+    const { text, urgent, arrived } = fmtCountdown(d.eta);
+    if (arrived) {
+      alerts.push({ type: 'success', icon: '🎉', title: `Delivery arrived!`, body: `${d.fishermanName}'s cargo is at ${d.warehouseLocation?.name}. Begin unloading.` });
+    } else if (d.landingStatus === 'unloading') {
+      alerts.push({ type: 'success', icon: '📦', title: `Unloading in progress`, body: `${d.buyerName} — labor crew should be at dock.` });
+    } else if (d.landingStatus === 'docking') {
+      alerts.push({ type: 'warning', icon: '⚓', title: `Vessel docking now`, body: `${d.fishermanName} is docking. Holding tanks should be ready!` });
+    } else if (urgent) {
+      alerts.push({ type: 'warning', icon: '⚠️', title: `ETA in < 30 min!`, body: `${d.fishermanName} → ${d.buyerName}. Prepare holding tanks now.` });
+    }
+  });
+
+  alertsEl.innerHTML = alerts.map(a => `
+    <div class="alert alert-${a.type}">
+      <div class="alert-icon">${a.icon}</div>
+      <div>
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-body">${a.body}</div>
+      </div>
+    </div>
+  `).join('');
+
+  if (!list.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🏪</div><p>No incoming deliveries at this time.</p></div>';
+    return;
+  }
+
+  container.innerHTML = list.map(d => {
+    const { text: cdText, urgent, arrived } = fmtCountdown(d.eta);
+    if (!prepChecks[d.deliveryId]) prepChecks[d.deliveryId] = new Set();
+    const checks = prepChecks[d.deliveryId];
+
+    const prepItems = [
+      { id: 'tank', label: '🐠 Prepare holding tanks / 备好储水箱' },
+      { id: 'ice',  label: '🧊 Stock ice supply / 备好冰块' },
+      { id: 'labor', label: '👷 Notify labor crew / 通知装卸工人' },
+      { id: 'scales', label: '⚖️ Set up weighing scales / 准备磅秤' },
+      { id: 'docs', label: '📋 Prepare receiving documents / 准备入库单据' },
+    ];
+
+    return `
+    <div class="delivery-card" id="buyer-dcard-${d.deliveryId}">
+      <div class="delivery-card-header">
+        <div>
+          <div class="delivery-title">🚢 ${d.fishermanName}</div>
+          <div class="delivery-subtitle">→ ${d.warehouseLocation?.name || d.buyerName}</div>
+        </div>
+        <div style="text-align:right;">
+          ${statusBadge(d.landingStatus)}
+        </div>
+      </div>
+
+      <!-- Live countdown + ETA -->
+      <div style="display:flex; gap:1rem; margin-bottom:1.25rem; flex-wrap:wrap;">
+        <div style="flex:1; min-width:150px;">
+          <div class="countdown ${urgent ? 'urgent' : arrived ? 'arrived' : ''}" id="cd-${d.deliveryId}">${cdText}</div>
+          <div class="countdown-label">${arrived ? '✓ Arrived' : 'Time to Arrival'}</div>
+        </div>
+        <div style="flex:1; min-width:150px;">
+          <div class="eta-display" style="padding:0.75rem 1rem;">
+            <div style="font-size:1.1rem; font-weight:700; color:var(--accent);">${fmtTime(d.eta)}</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);">ETA · ${fmtDate(d.eta)}</div>
+            <div style="font-size:0.75rem; color:var(--text); margin-top:0.2rem;">📏 ${d.distanceKm?.toFixed(1)} km away</div>
+          </div>
+        </div>
+        <div style="flex:1; min-width:150px;">
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:0.4rem;">Cargo</div>
+          <div style="display:flex; flex-wrap:wrap; gap:0.3rem;">
+            ${(d.fish||[]).map(f => `<span class="fish-tag">🐟 ${f.species} ${f.quantity}${f.unit}</span>`).join('')}
+          </div>
+          <div style="margin-top:0.4rem; font-size:0.82rem; color:var(--accent);">💰 ¥${(d.bidPrice||0).toLocaleString()}</div>
+        </div>
+      </div>
+
+      <!-- Preparation checklist -->
+      <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:0.05em;">
+        ✅ Preparation Checklist
+      </div>
+      <div class="prep-checklist">
+        ${prepItems.map(p => `
+          <div class="prep-item ${checks.has(p.id) ? 'done' : ''}" id="prep-${d.deliveryId}-${p.id}" onclick="togglePrep('${d.deliveryId}','${p.id}')">
+            <div class="prep-checkbox"></div>
+            <span class="prep-text">${p.label}</span>
+          </div>
+        `).join('')}
+      </div>
+
+      <!-- GPS info -->
+      <div style="margin-top:1rem; font-size:0.75rem; color:var(--text-muted); display:flex; gap:1.5rem; flex-wrap:wrap;">
+        <span>🛰️ Boat GPS: ${d.boatGps?.lat?.toFixed(4)}, ${d.boatGps?.lng?.toFixed(4)}</span>
+        <span>🔄 Updated: ${fmtTime(d.etaUpdatedAt)}</span>
+      </div>
+    </div>
+    `;
+  }).join('');
+
+  startCountdowns();
+}
+
+// ════════════════════════════════ Countdown tickers ══════════════════════
+
+function startCountdowns() {
+  clearInterval(countdownInterval);
+  countdownInterval = setInterval(() => {
+    Object.values(deliveries).forEach(d => {
+      const el = document.getElementById(`cd-${d.deliveryId}`);
+      if (!el) return;
+      const { text, urgent, arrived } = fmtCountdown(d.eta);
+      el.textContent = text;
+      el.className = `countdown ${urgent ? 'urgent' : arrived ? 'arrived' : ''}`;
+    });
+  }, 1000);
+}
+
+// ════════════════════════════════ Actions ═════════════════════════════════
+
+async function updateStatus(status) {
+  if (!selectedDeliveryId) return showToast('No delivery selected', 'Click a delivery card first.');
+  try {
+    const res = await fetch(`${API}/deliveries/${selectedDeliveryId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    deliveries[d.deliveryId] = d;
+    const labels = { heading_to_port: '在途', docking: '靠岸中', unloading: '卸货中' };
+    showToast('Status updated', `Landing status: ${labels[status] || status}`);
+    renderAll();
+  } catch (e) {
+    showToast('Error', e.message);
+  }
+}
+
+async function updateGps() {
+  if (!selectedDeliveryId) return showToast('No delivery selected', 'Click a delivery card first.');
+  const lat = parseFloat(document.getElementById('gps-lat').value);
+  const lng = parseFloat(document.getElementById('gps-lng').value);
+  if (isNaN(lat) || isNaN(lng)) return showToast('Invalid GPS', 'Enter valid lat/lng values.');
+  try {
+    const res = await fetch(`${API}/deliveries/${selectedDeliveryId}/gps`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lat, lng }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    deliveries[d.deliveryId] = d;
+    showToast('GPS Updated', `New ETA: ${fmtTime(d.eta)} — Buyers notified ✓`);
+    renderAll();
+  } catch (e) {
+    showToast('Error', e.message);
+  }
+}
+
+async function createDelivery() {
+  const payload = {
+    fishermanName: document.getElementById('nf-fisher').value,
+    buyerName: document.getElementById('nf-buyer').value,
+    bidPrice: parseFloat(document.getElementById('nf-price').value),
+    boatGps: {
+      lat: parseFloat(document.getElementById('nf-lat').value),
+      lng: parseFloat(document.getElementById('nf-lng').value),
+    },
+    warehouseLocation: {
+      lat: parseFloat(document.getElementById('nf-wlat').value),
+      lng: parseFloat(document.getElementById('nf-wlng').value),
+      name: document.getElementById('nf-wname').value,
+    },
+    fish: [{ species: 'Mixed Catch', quantity: 300, unit: 'kg' }],
+  };
+  try {
+    const res = await fetch(`${API}/deliveries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    deliveries[d.deliveryId] = d;
+    selectedDeliveryId = d.deliveryId;
+    showToast('Bid Accepted!', `Delivery created. ETA: ${fmtTime(d.eta)}`);
+    hideNewDeliveryForm();
+    document.getElementById('delivery-controls').style.display = 'block';
+    renderAll();
+  } catch (e) {
+    showToast('Error', e.message);
+  }
+}
+
+function togglePrep(deliveryId, itemId) {
+  if (!prepChecks[deliveryId]) prepChecks[deliveryId] = new Set();
+  const checks = prepChecks[deliveryId];
+  if (checks.has(itemId)) checks.delete(itemId);
+  else checks.add(itemId);
+  const el = document.getElementById(`prep-${deliveryId}-${itemId}`);
+  if (!el) return;
+  el.classList.toggle('done', checks.has(itemId));
+  const allDone = ['tank','ice','labor','scales','docs'].every(id => checks.has(id));
+  if (allDone) showToast('✅ All Prepared!', `Warehouse ready for ${deliveries[deliveryId]?.fishermanName}'s delivery.`);
+}
+
+function handleUpdate(d, prev) {
+  const isNew = !prev;
+  const statusChanged = prev && prev.landingStatus !== d.landingStatus;
+  const etaChanged = prev && prev.eta !== d.eta;
+
+  if (isNew) showToast('New Delivery', `${d.fishermanName} → ${d.buyerName} · ETA ${fmtTime(d.eta)}`);
+  if (statusChanged) {
+    const labels = { heading_to_port: '在途 Heading', docking: '靠岸中 Docking', unloading: '卸货中 Unloading' };
+    showToast('Status Changed', `${d.fishermanName}: ${labels[d.landingStatus]}`);
+  }
+  if (etaChanged) showToast('ETA Updated', `${d.fishermanName}: now arriving ${fmtTime(d.eta)}`);
+
+  // Flash buyer card
+  const card = document.getElementById(`buyer-dcard-${d.deliveryId}`);
+  if (card) { card.classList.add('updated'); setTimeout(() => card.classList.remove('updated'), 1000); }
+
+  renderAll();
+}
+
+// ════════════════════════════════ Navigation ══════════════════════════════
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'buyer') startCountdowns();
+}
+
+function showNewDeliveryForm() {
+  document.getElementById('new-delivery-form').style.display = 'block';
+  document.getElementById('delivery-controls').style.display = 'none';
+}
+
+function hideNewDeliveryForm() {
+  document.getElementById('new-delivery-form').style.display = 'none';
+  if (selectedDeliveryId) document.getElementById('delivery-controls').style.display = 'block';
+}
+
+// ════════════════════════════════ Init ═══════════════════════════════════
+
+connectWs();
+</script>
+</body>
+</html>
